@@ -1564,7 +1564,8 @@ $students = $students_stmt->fetchAll();
                                                                             <span class="badge bg-secondary">IP (In Progress)</span>
                                                                         <?php else: ?>
                                                                             <span class="badge bg-<?php echo getGradeColor($avg); ?>"><?php echo number_format($avg, 2); ?></span>
-                                                                        <?php endif; ?>
+                                                            <?php endif; ?>
+                                                            <button type="button" class="btn btn-sm btn-outline-success js-upload-edit" data-stored="<?php echo htmlspecialchars($gf['stored'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" data-csrf="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>" title="Upload your edited Excel copy and recompute grades"><i class="fas fa-file-upload me-1"></i>Save &amp; Compute</button>
                                                                     </td>
                                                                     <td class="pe-3">
                                                                         <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#notifyClassModal" data-subject-id="<?php echo $subject_id; ?>" data-subject-name="<?php echo htmlspecialchars($subject_data['name']); ?>" title="Notify Entire Class">

@@ -219,6 +219,9 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
 </div>
 
+<!-- Hidden file picker for "Save & Compute" of an edited workbook -->
+<input type="file" id="editedFileInput" class="d-none" accept=".xlsx,.xlsm,.xltx,.xltm,.csv,.tsv,.txt">
+
 <!-- Logout Confirmation Modal -->
 <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-labelledby="logoutConfirmLabel" aria-hidden="true" style="z-index: 1060;">
     <div class="modal-dialog modal-dialog-centered">
@@ -519,5 +522,30 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+
+    // Save & Compute: upload the edited workbook and recompute grades.
+    var editedInput = document.getElementById('editedFileInput');
+    var editedStored = '';
+    var editedCsrf = '';
+    document.querySelectorAll('.js-upload-edit').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            editedStored = btn.getAttribute('data-stored');
+            editedCsrf = btn.getAttribute('data-csrf');
+            if (editedInput) { editedInput.value = ''; editedInput.click(); }
+        });
+    });
+    if (editedInput) {
+        editedInput.addEventListener('change', function () {
+            if (!editedInput.files || !editedInput.files.length) return;
+            var fd = new FormData();
+            fd.append('action', 'save_grade_file_editor');
+            fd.append('csrf_token', editedCsrf);
+            fd.append('stored', editedStored);
+            fd.append('grade_file', editedInput.files[0]);
+            fetch('teacher.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function () { window.location.href = 'teacher.php?tab=manage-grades'; })
+                .catch(function () { alert('Upload failed. Please try again.'); });
+        });
+    }
 });
 </script>
