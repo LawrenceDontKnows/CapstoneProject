@@ -1920,7 +1920,7 @@ $students = $students_stmt->fetchAll();
                             <div>
                                 <h4 class="fw-bold mb-1"><i class="fas fa-edit me-2 text-primary"></i>Manage Grade</h4>
                                 <p class="text-muted small mb-0">Import an Excel grade file, then use <strong>Open</strong> to edit it in Excel with the desktop sync helper (auto-uploads on Ctrl+S), <strong>View</strong> for a read-only preview, <strong>Download</strong> for a copy, and <strong>Compute</strong> to calculate grades from the latest server copy.</p>
-                                <p class="text-muted small mb-0 mt-1"><i class="fas fa-circle-info me-1"></i><strong>Open</strong> launches Microsoft Excel. With the desktop sync helper running, edits auto-save back; without it, Excel opens the file directly (edits stay local until you re-import).</p>
+                                <p class="text-muted small mb-0 mt-1"><i class="fas fa-circle-info me-1"></i><strong>Open</strong> launches Excel when the desktop sync helper is running (edits auto-save). Otherwise the in-browser editor opens and auto-saves as you type — no Save button or copying needed.</p>
                             </div>
                         </div>
 
@@ -3473,6 +3473,8 @@ $students = $students_stmt->fetchAll();
                         var num = Number(raw);
                         var isNum = raw.trim() !== '' && !isNaN(num) && isFinite(num);
                         ws[addr] = isNum ? { t: 'n', v: num } : { t: 's', v: raw };
+                        clearTimeout(autoSaveTimer);
+                        autoSaveTimer = setTimeout(function () { saveWorkbook(false); }, 1500);
                     });
                 });
             }
@@ -3650,29 +3652,40 @@ $students = $students_stmt->fetchAll();
             window.addEventListener('resize', syncTopWidth);
 
             var saveBtn = document.getElementById('gradeFileViewerSave');
-            if (saveBtn) {
-                saveBtn.addEventListener('click', async function () {
-                    if (!state.workbook || !state.stored) return;
-                    var csrf = saveBtn.getAttribute('data-csrf') || '';
-                    saveBtn.disabled = true;
-                    var prev = saveBtn.innerHTML;
-                    saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Saving...';
-                    try {
-                        var out = XLSX.write(state.workbook, { bookType: 'xlsx', type: 'array' });
-                        var fd = new FormData();
-                        fd.append('action', 'save_grade_file_editor');
-                        fd.append('csrf_token', csrf);
-                        fd.append('stored', state.stored);
-                        fd.append('grade_file', new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'edited.xlsx');
-                        var resp = await fetch('teacher.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            var autoSaveTimer = null;
+            var saving = false;
+
+            async function saveWorkbook(redirect) {
+                if (!state.workbook || !state.stored || saving) return;
+                saving = true;
+                var csrf = saveBtn ? (saveBtn.getAttribute('data-csrf') || '') : '';
+                if (saveBtn && redirect) { saveBtn.disabled = true; saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Saving...'; }
+                var hint = document.getElementById('gradeFileViewerHint');
+                try {
+                    var out = XLSX.write(state.workbook, { bookType: 'xlsx', type: 'array' });
+                    var fd = new FormData();
+                    fd.append('action', 'save_grade_file_editor');
+                    fd.append('csrf_token', csrf);
+                    fd.append('stored', state.stored);
+                    fd.append('grade_file', new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'edited.xlsx');
+                    var resp = await fetch('teacher.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    if (redirect) {
                         if (resp.redirected) { window.location.href = resp.url; return; }
                         window.location.href = 'teacher.php?tab=manage-grades';
-                    } catch (err) {
-                        alert('Save failed: ' + (err && err.message ? err.message : err));
-                        saveBtn.disabled = false;
-                        saveBtn.innerHTML = prev;
+                        return;
                     }
-                });
+                    if (hint) hint.textContent = 'Auto-saved ' + new Date().toLocaleTimeString();
+                } catch (err) {
+                    if (redirect) alert('Save failed: ' + (err && err.message ? err.message : err));
+                    if (hint) hint.textContent = 'Save failed — click Save to retry.';
+                } finally {
+                    saving = false;
+                    if (saveBtn && redirect) { saveBtn.disabled = false; saveBtn.innerHTML = '<i class="fas fa-save me-1"></i>Save'; }
+                }
+            }
+
+            if (saveBtn) {
+                saveBtn.addEventListener('click', function () { saveWorkbook(true); });
             }
 
             document.addEventListener('click', function (e) {

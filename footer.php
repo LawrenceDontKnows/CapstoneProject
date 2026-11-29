@@ -502,20 +502,26 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             var helperUrl = el.getAttribute('data-helper');
             var fileUrl = el.getAttribute('data-file');
+            var stored = el.getAttribute('data-stored');
             var done = false;
             function go(url) {
                 if (done || !url) return;
                 done = true;
                 window.location.href = url;
             }
+            function openEditor() {
+                var viewBtn = stored ? document.querySelector('.js-view-grade[data-stored="' + stored + '"]') : null;
+                if (viewBtn) { viewBtn.click(); return true; }
+                return false;
+            }
             try {
                 var ctrl = new AbortController();
                 var timer = setTimeout(function () { ctrl.abort(); }, 1200);
                 fetch('http://127.0.0.1:8765/ping', { mode: 'no-cors', signal: ctrl.signal })
                     .then(function () { clearTimeout(timer); go(helperUrl); })
-                    .catch(function () { clearTimeout(timer); go(fileUrl); });
+                    .catch(function () { clearTimeout(timer); if (!openEditor()) go(fileUrl); });
             } catch (err) {
-                go(fileUrl);
+                if (!openEditor()) go(fileUrl);
             }
         });
     });
