@@ -1016,44 +1016,6 @@ foreach ($grades as $g) {
 
     <?php include 'footer.php'; ?>
 
-    <!-- AI Chatbot Floating Widget -->
-    <div class="ai-chat-widget no-print">
-        <div id="aiChatContainer">
-            <div class="ai-chat-header">
-                <span class="fw-bold"><i class="fas fa-robot me-2"></i> Syntax AI</span>
-                <div class="d-flex gap-3">
-                    <button class="btn btn-sm text-white p-1 border-0" onclick="toggleAIChat()" title="Minimize"><i class="fas fa-minus"></i></button>
-                    <button class="btn btn-sm text-white p-1 border-0" onclick="toggleAIChat()" title="Close"><i class="fas fa-times"></i></button>
-                </div>
-            </div>
-            <div id="aiChatMessages">
-                <div class="chat-bubble ai shadow-sm">Greetings, <?php echo $_SESSION['first_name']; ?>! I am Syntax, your personal AI academic advisor. I've already reviewed your grades. How may I assist you today?</div>
-            </div>
-            <div class="px-3 pt-2 d-flex justify-content-between align-items-center mb-1">
-                <small class="text-muted fw-bold" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;">Suggestions</small>
-                <button class="btn btn-link btn-sm p-0 text-decoration-none" onclick="toggleSuggestions()" title="Toggle Suggestions" style="color: #6366f1;">
-                    <i class="fas fa-minus" id="suggestToggleIcon" style="font-size: 0.8rem;"></i>
-                </button>
-            </div>
-            <div id="aiQuickActions" class="px-3 pb-2 d-flex flex-wrap gap-2">
-                <button class="ai-suggestion-btn" onclick="sendAIMessage('Give me a performance recommendation')">Recommendations</button>
-                <button class="ai-suggestion-btn" onclick="sendAIMessage('What is my overall status?')">Overall Status</button>
-                <button class="ai-suggestion-btn" onclick="sendAIMessage('How can I improve?')">Improvement Tips</button>
-                <button class="ai-suggestion-btn" onclick="sendAIMessage('Analyze my grade trends')">Grade Trends</button>
-                <button class="ai-suggestion-btn" onclick="sendAIMessage('How should I approach my teachers for consultation?')">Consultation Advice</button>
-            </div>
-            <div class="p-3 border-top bg-white">
-                <div class="input-group">
-                    <input type="text" id="aiInput" class="form-control" placeholder="Ask about your performance..." onkeypress="if(event.key === 'Enter') sendAIMessage()">
-                    <button class="btn btn-primary" onclick="sendAIMessage()"><i class="fas fa-paper-plane"></i></button>
-                </div>
-            </div>
-        </div>
-        <button class="btn btn-primary rounded-circle shadow-lg" id="aiToggleBtn" onclick="toggleAIChat()" style="width: 60px; height: 60px;">
-            <i class="fas fa-comment-dots fa-lg"></i>
-        </button>
-    </div>
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.js"></script>
@@ -1961,80 +1923,6 @@ foreach ($grades as $g) {
             setInterval(pollGrades, GRADE_POLL_MS);
         });
 
-        // AI Chatbot Logic
-        function toggleAIChat() {
-            const container = document.getElementById('aiChatContainer');
-            const btn = document.getElementById('aiToggleBtn');
-            if (container.style.display === 'none' || container.style.display === '') {
-                container.style.display = 'flex';
-                btn.style.display = 'none';
-            } else {
-                container.style.display = 'none';
-                btn.style.display = 'block';
-            }
-        }
-
-        function toggleSuggestions() {
-            const container = document.getElementById('aiQuickActions');
-            const icon = document.getElementById('suggestToggleIcon');
-            container.classList.toggle('d-none');
-            icon.classList.toggle('fa-minus');
-            icon.classList.toggle('fa-plus');
-        }
-
-        function sendAIMessage(forcedQuery = null) {
-            const input = document.getElementById('aiInput');
-            const msgContainer = document.getElementById('aiChatMessages');
-            const query = forcedQuery ? forcedQuery : input.value.trim();
-            if (!query) return;
-
-        // Auto-minimize suggestions when starting a conversation
-        const quickActions = document.getElementById('aiQuickActions');
-        const suggestIcon = document.getElementById('suggestToggleIcon');
-        if (quickActions && !quickActions.classList.contains('d-none')) {
-            quickActions.classList.add('d-none');
-            if (suggestIcon) {
-                suggestIcon.classList.replace('fa-minus', 'fa-plus');
-            }
-        }
-
-            // Add User Bubble
-            const userDiv = document.createElement('div');
-            userDiv.className = 'chat-bubble user shadow-sm';
-            userDiv.textContent = query;
-            msgContainer.appendChild(userDiv);
-            input.value = '';
-            msgContainer.scrollTop = msgContainer.scrollHeight;
-
-            // Simulate "Typing"
-            const typingDiv = document.createElement('div');
-            typingDiv.className = 'chat-bubble ai shadow-sm typing';
-            typingDiv.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
-            msgContainer.appendChild(typingDiv);
-
-            fetch('assistant/syntax_ai_assistant.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
-                body: 'query=' + encodeURIComponent(query)
-            })
-            .then(res => res.json())
-            .then(data => {
-                msgContainer.removeChild(typingDiv);
-                const aiDiv = document.createElement('div');
-                aiDiv.className = 'chat-bubble ai shadow-sm';
-                aiDiv.innerHTML = data.recommendation;
-                msgContainer.appendChild(aiDiv);
-                msgContainer.scrollTop = msgContainer.scrollHeight;
-            })
-            .catch(err => {
-                console.error('AI Error:', err);
-                msgContainer.removeChild(typingDiv);
-                const errDiv = document.createElement('div');
-                errDiv.className = 'chat-bubble ai shadow-sm text-danger';
-                errDiv.textContent = 'I apologize, but I encountered a connection error. Please try again.';
-                msgContainer.appendChild(errDiv);
-            });
-        }
     </script>
     <script src="includes/notifications.js"></script>
 </body>

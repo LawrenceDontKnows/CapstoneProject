@@ -523,3 +523,12 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+
+<?php
+if (function_exists('isLoggedIn') && isLoggedIn()
+    && !empty($_SESSION['csrf_token'])
+    && isset($_SESSION['role'])
+    && in_array($_SESSION['role'], ['admin', 'teacher', 'student'], true)) {
+    include __DIR__ . '/includes/ai_widget.php';
+}
+?>
