@@ -235,10 +235,10 @@ function ai_gemini_generate($system, $contents) {
             CURLOPT_SSL_VERIFYHOST => 2
         ]);
 
+        $res = curl_exec($ch);
+
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
-        $curlErrno = curl_errno($ch);
-        
 
         unset($ch);
 
@@ -550,12 +550,11 @@ function ai_gemini_stream($system, $contents, $emit) {
 
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
-        $curlErrno = curl_errno($ch);
 
         error_log(
         '[Syntax AI Debug] Model: ' . $model .
         ' | HTTP: ' . $httpCode .
-        ' | cURL Error Number: ' . $curlErrno .
+        ' | cURL Error Number: ' . curl_errno($ch) .
         ' | cURL Error: ' . ($curlError ?: 'None') .
         ' | Response Bytes: ' . strlen($rawBody) .
         ' | First Chunk: ' . ($firstChunkTime !== null
@@ -693,8 +692,8 @@ function ai_gemini_stream($system, $contents, $emit) {
     ];
 }
 
-
 /** Return a permitted destination URL for imperative navigation requests. */
+
 function ai_detect_nav($role, $query) {
     if (!preg_match('/\b(take me|go to|open|navigate to|bring me|show me|launch)\b/i', $query)) { return null; }
     $maps = [
@@ -936,6 +935,10 @@ flush();
 ai_sse(['meta' => ['conversation_id' => $cid, 'title' => $conv['title'] ?? '', 'navigate' => $nav]]);
 
 $res = ai_gemini_stream($system, $contents, function ($delta) { ai_sse(['delta' => $delta]); });
+
+if ($res['ok']) {
+    return $res;
+}
 
 if (!empty($res['error']) && $res['error'] !== 'aborted') {
     ai_sse(['error' => $res['error']]);
