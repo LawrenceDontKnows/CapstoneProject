@@ -41,12 +41,30 @@ function ai_sse($arr) {
 }
 
 /** Candidate models, most preferred first (all configurable via GEMINI_MODEL). */
+
+/**
+ * Gemini model candidates, preferred model first.
+ * GEMINI_MODEL can be configured through Railway Variables.
+ */
 function ai_model_candidates() {
-    $out = [];
-    if (defined('GEMINI_MODEL') && GEMINI_MODEL !== '') { $out[] = GEMINI_MODEL; }
-    foreach (['gemini-2.0-flash', 'gemini-1.5-flash'] as $m) { if (!in_array($m, $out, true)) { $out[] = $m; } }
-    return $out;
+    $models = [];
+
+    if (defined('GEMINI_MODEL') && GEMINI_MODEL !== '') {
+        $models[] = GEMINI_MODEL;
+    }
+
+    // Fallback models
+    foreach ([
+        'gemini-3.5-flash-lite'
+    ] as $model) {
+        if (!in_array($model, $models, true)) {
+            $models[] = $model;
+        }
+    }
+
+    return $models;
 }
+
 
 /** Static, accurate knowledge base built from the real GradeView modules. */
 function ai_knowledge_base($role) {
