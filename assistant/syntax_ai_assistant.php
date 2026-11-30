@@ -861,11 +861,15 @@ if ($res['error'] === 'aborted') {
     exit;
 }
 
+$assistantTime = null;
 if ($cid > 0 && trim((string)$res['text']) !== '') {
     try {
         $ins = $pdo->prepare("INSERT INTO ai_messages (conversation_id, role, content) VALUES (?, 'assistant', ?)");
         $ins->execute([$cid, $res['text']]);
+        $tq = $pdo->prepare("SELECT created_at FROM ai_messages WHERE id = ?");
+        $tq->execute([$pdo->lastInsertId()]);
+        $assistantTime = $tq->fetchColumn();
     } catch (Throwable $e) { /* keep the stream usable */ }
 }
 
-ai_sse(['done' => true, 'conversation_id' => $cid, 'saved' => $cid > 0]);
+ai_sse(['done' => true, 'conversation_id' => $cid, 'saved' => $cid > 0, 'created_at' => $assistantTime]);
