@@ -78,6 +78,22 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
     </button>
 </div>
 
+<div class="modal fade" id="gvAiConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content gv-ai-confirm">
+            <div class="modal-body text-center">
+                <div class="gv-ai-confirm-icon"><i class="fas fa-trash"></i></div>
+                <h6 class="gv-ai-confirm-title" id="gvAiConfirmTitle">Clear all conversations?</h6>
+                <p class="gv-ai-confirm-text" id="gvAiConfirmText">This cannot be undone.</p>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-danger flex-fill" id="gvAiConfirmOk">Clear all</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
     #gvAiContainer {
         width: 390px;
@@ -193,6 +209,16 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
     .gv-ai-side-item .gv-ai-side-del { border: 0; background: transparent; color: #ef4444; padding: 2px 4px; }
     .gv-ai-side-foot { padding: 10px 12px; border-top: 1px solid #e2e8f0; background: #ffffff; }
     .gv-ai-empty { padding: 18px 14px; text-align: center; color: #64748b; font-size: 0.8rem; }
+    .gv-ai-confirm .modal-content { border: 0; border-radius: 16px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3); }
+    .gv-ai-confirm-icon {
+        width: 54px; height: 54px; border-radius: 50%;
+        margin: 0 auto 10px; display: flex; align-items: center; justify-content: center;
+        font-size: 1.3rem; color: #ffffff;
+        background: linear-gradient(135deg, #ef4444, #f97316);
+        box-shadow: 0 10px 24px rgba(239, 68, 68, 0.35);
+    }
+    .gv-ai-confirm-title { font-weight: 700; color: #1e293b; margin-bottom: 4px; }
+    .gv-ai-confirm-text { font-size: 0.82rem; color: #64748b; margin-bottom: 14px; }
     @media (max-width: 480px) {
         #gvAiContainer { width: calc(100vw - 16px); height: calc(100vh - 90px); }
         .gv-ai-messages .chat-bubble { max-width: 94%; }
@@ -245,6 +271,24 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
             body: body.toString()
         }).then(function (r) { return r.json(); });
     }
+    function gvAskConfirm(title, text, okLabel, onOk) {
+        var el = document.getElementById('gvAiConfirmModal');
+        if (!el || typeof bootstrap === 'undefined') {
+            if (confirm(text || title)) { onOk(); }
+            return;
+        }
+        document.getElementById('gvAiConfirmTitle').textContent = title;
+        document.getElementById('gvAiConfirmText').textContent = text;
+        var ok = document.getElementById('gvAiConfirmOk');
+        ok.textContent = okLabel;
+        ok.onclick = function () {
+            var inst = bootstrap.Modal.getInstance(el);
+            if (inst) { inst.hide(); }
+            onOk();
+        };
+        bootstrap.Modal.getOrCreateInstance(el).show();
+    }
+
     function persistContext() {
         if (!state.cid) { return; }
         var c = context();
@@ -404,10 +448,11 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
             del.title = 'Delete';
             del.addEventListener('click', function (e) {
                 e.stopPropagation();
-                if (!confirm('Delete this conversation?')) { return; }
-                post({ action: 'delete', conversation_id: c.id }).then(function () {
-                    if (state.cid === c.id) { resetConversation(); }
-                    refreshList();
+                gvAskConfirm('Delete conversation', 'This conversation will be permanently deleted.', 'Delete', function () {
+                    post({ action: 'delete', conversation_id: c.id }).then(function () {
+                        if (state.cid === c.id) { resetConversation(); }
+                        refreshList();
+                    });
                 });
             });
             row.appendChild(text);
@@ -745,8 +790,9 @@ async function streamChat(params, bubble) {
         $('gvAiSideNewBtn').addEventListener('click', function () { newConversation(); toggleSide(false); });
         $('gvAiSideCloseBtn').addEventListener('click', function () { toggleSide(false); });
         $('gvAiClearBtn').addEventListener('click', function () {
-            if (!confirm('Clear ALL your conversations? This cannot be undone.')) { return; }
-            post({ action: 'clear' }).then(function () { resetConversation(); refreshList(); toggleSide(false); });
+            gvAskConfirm('Clear all conversations', 'All your conversations will be permanently deleted.', 'Clear all', function () {
+                post({ action: 'clear' }).then(function () { resetConversation(); refreshList(); toggleSide(false); });
+            });
         });
         $('gvAiSendBtn').addEventListener('click', function () {
             if (state.sending && state.abort) { state.abort.abort(); return; }
