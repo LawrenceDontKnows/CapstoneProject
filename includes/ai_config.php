@@ -1,6 +1,7 @@
 <?php
 // GradeView Online - Syntax AI Assistant Configuration
 // Keep the Gemini API key in Railway Variables, never in source code.
+define('GEMINI_MAX_TOKENS', (int)(getenv('GEMINI_MAX_TOKENS') ?: 512));
 
 if (!defined('GEMINI_API_KEY')) {
     define('GEMINI_API_KEY', trim((string) getenv('GEMINI_API_KEY')));

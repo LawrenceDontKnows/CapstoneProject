@@ -838,7 +838,7 @@ if ($regenerate) {
         $del->execute([$lastAssistant['id'], $cid]);
     }
     $query = (string)$lastUser['content'];
-    $hs = $pdo->prepare("SELECT role, content FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 20");
+    $hs = $pdo->prepare("SELECT role, content FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 10");
     $hs->execute([$cid]);
     $history = array_reverse($hs->fetchAll(PDO::FETCH_ASSOC));
     // Drop the trailing user message; it becomes the current query.
@@ -855,7 +855,7 @@ if ($regenerate) {
         $st->execute([$page, $tab, $module, $cid, $userId]);
     }
     if ($cid > 0) {
-        $hs = $pdo->prepare("SELECT role, content FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 20");
+        $hs = $pdo->prepare("SELECT role, content FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 10");
         $hs->execute([$cid]);
         $history = array_reverse($hs->fetchAll(PDO::FETCH_ASSOC));
         $ins = $pdo->prepare("INSERT INTO ai_messages (conversation_id, role, content) VALUES (?, 'user', ?)");
