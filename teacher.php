@@ -1918,7 +1918,10 @@ $students = $students_stmt->fetchAll();
                     <div class="tab-pane fade <?php echo $active_tab === 'manage-grades' ? 'show active' : ''; ?>" id="manage-grades">
                         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                             <div>
-                                <h4 class="fw-bold mb-1"><i class="fas fa-edit me-2 text-primary"></i>Manage Grade</h4>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <h4 class="fw-bold mb-1"><i class="fas fa-edit me-2 text-primary"></i>Manage Grade</h4>
+                                    <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#manageGradeHelpModal"><i class="fas fa-circle-question me-1"></i>Help</button>
+                                </div>
                                 <p class="text-muted small mb-0">Import an Excel grade file, then use <strong>Open</strong> to edit it in Excel with the desktop sync helper (auto-uploads on Ctrl+S), <strong>View</strong> for a read-only preview, <strong>Download</strong> for a copy, and <strong>Compute</strong> to calculate grades from the latest server copy.</p>
                                 <p class="text-muted small mb-0 mt-1"><i class="fas fa-circle-info me-1"></i><strong>Open</strong> launches Microsoft Excel via the desktop helper (edits auto-save on Ctrl+S). If the helper is not running, a message will tell you how to start it. <strong>View</strong> is a read-only browser preview.</p>
                             </div>
@@ -3697,5 +3700,192 @@ $students = $students_stmt->fetchAll();
         })();
     </script>
     <script src="includes/notifications.js"></script>
+
+    <!-- Manage Grade Help Modal -->
+    <div class="modal fade" id="manageGradeHelpModal" tabindex="-1" aria-labelledby="manageGradeHelpLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="manageGradeHelpLabel"><i class="fas fa-circle-question me-2 text-info"></i>Manage Grade – User Guide</h5>
+                        <p class="text-muted small mb-0">Follow these steps to import, edit, save, and compute student grades.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 mb-4">
+                        <span class="fw-semibold small">Workflow:</span>
+                        <span class="badge bg-primary">Import</span>
+                        <i class="fas fa-arrow-right small text-muted"></i>
+                        <span class="badge bg-secondary">Start Helper</span>
+                        <i class="fas fa-arrow-right small text-muted"></i>
+                        <span class="badge bg-info text-dark">View / Open</span>
+                        <i class="fas fa-arrow-right small text-muted"></i>
+                        <span class="badge bg-warning text-dark">Edit</span>
+                        <i class="fas fa-arrow-right small text-muted"></i>
+                        <span class="badge bg-success">Save</span>
+                        <i class="fas fa-arrow-right small text-muted"></i>
+                        <span class="badge bg-primary">Sync</span>
+                        <i class="fas fa-arrow-right small text-muted"></i>
+                        <span class="badge bg-success">Compute</span>
+                    </div>
+
+                    <div class="d-flex gap-3 mb-3">
+                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle p-2"><i class="fas fa-file-excel"></i></span>
+                        <div>
+                            <h6 class="fw-bold mb-1">Step 1 – Import Your Excel Grade File</h6>
+                            <ol class="mb-0 small text-secondary">
+                                <li>Go to the Manage Grade section.</li>
+                                <li>Select the subject associated with the grade sheet, if applicable.</li>
+                                <li>Click <strong>Choose File</strong> and select your Excel or CSV grade file.</li>
+                                <li>Click <strong>Import Excel File</strong> and wait for the upload to finish.</li>
+                                <li>Check the <strong>Imported Grade Files</strong> table to confirm the file appears.</li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3 mb-3">
+                        <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle p-2"><i class="fas fa-desktop"></i></span>
+                        <div>
+                            <h6 class="fw-bold mb-1">Step 2 – Start the GradeView Desktop Helper</h6>
+                            <ol class="mb-0 small text-secondary">
+                                <li>Make sure you are using your Windows computer.</li>
+                                <li>Open the GradeView Desktop Helper and keep it running in the background.</li>
+                                <li>Check that it is connected to your GradeView Online server.</li>
+                                <li>Keep the helper running while editing and synchronizing Excel files.</li>
+                            </ol>
+                            <div class="alert alert-warning small mt-2 mb-0">
+                                <i class="fas fa-triangle-exclamation me-1"></i>
+                                The Desktop Helper must be running before using <strong>Open</strong>. If it is not running: open the <code>desktop_helper</code> folder on your computer and run <code>gradeview_helper.py</code>. Keep the helper running while using the Excel integration.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3 mb-3">
+                        <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle p-2"><i class="fas fa-eye"></i></span>
+                        <div>
+                            <h6 class="fw-bold mb-1">Step 3 – View or Open Your Grade File</h6>
+                            <div class="row g-2 small">
+                                <div class="col-md-6">
+                                    <div class="border rounded p-2 h-100">
+                                        <span class="fw-semibold"><i class="fas fa-eye me-1"></i>View</span>
+                                        <ul class="mb-0 text-secondary">
+                                            <li>Opens the workbook in the browser.</li>
+                                            <li>Read-only preview of the grade sheet.</li>
+                                            <li>Does not launch Excel or modify the file.</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="border rounded p-2 h-100">
+                                        <span class="fw-semibold"><i class="fas fa-file-excel me-1"></i>Open</span>
+                                        <ul class="mb-0 text-secondary">
+                                            <li>Launches Microsoft Excel desktop.</li>
+                                            <li>Opens the selected imported workbook for editing.</li>
+                                            <li>Uses the helper and the existing synchronized working file (no manual download/upload, no extra copies).</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3 mb-3">
+                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle p-2"><i class="fas fa-pen"></i></span>
+                        <div>
+                            <h6 class="fw-bold mb-1">Step 4 – Edit Your Grades in Microsoft Excel</h6>
+                            <ol class="mb-0 small text-secondary">
+                                <li>After clicking <strong>Open</strong>, wait for Excel to launch.</li>
+                                <li>Edit the appropriate student grades.</li>
+                                <li>Preserve the existing student identifiers and worksheet structure.</li>
+                                <li>Do not rename or move the workbook while synchronization is active.</li>
+                                <li>Press <strong>Ctrl + S</strong> to save your changes.</li>
+                            </ol>
+                            <div class="alert alert-info small mt-2 mb-0">Edit the actual workbook opened through GradeView, not a separate workbook.</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3 mb-3">
+                        <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle p-2"><i class="fas fa-cloud-arrow-up"></i></span>
+                        <div>
+                            <h6 class="fw-bold mb-1">Step 5 – Save and Synchronize Your Changes</h6>
+                            <ol class="mb-0 small text-secondary">
+                                <li>After <strong>Ctrl + S</strong>, the helper detects the workbook changes.</li>
+                                <li>It waits for Excel to finish saving, then uploads the updated workbook.</li>
+                                <li>Wait for synchronization to finish and confirm a <strong>Synced</strong> status.</li>
+                            </ol>
+                            <div class="mt-2 d-flex flex-wrap gap-2 small">
+                                <span class="badge bg-success">Connected</span>
+                                <span class="badge bg-primary">Editing</span>
+                                <span class="badge bg-warning text-dark">Syncing</span>
+                                <span class="badge bg-success">Synced</span>
+                                <span class="badge bg-danger">Error</span>
+                                <span class="badge bg-danger">Conflict</span>
+                            </div>
+                            <div class="alert alert-warning small mt-2 mb-0">Do not click <strong>Compute</strong> until the latest changes are synchronized. If sync fails, preserve the local workbook and resolve the error first.</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3 mb-3">
+                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle p-2"><i class="fas fa-calculator"></i></span>
+                        <div>
+                            <h6 class="fw-bold mb-1">Step 6 – Compute Updated Grades</h6>
+                            <ol class="mb-0 small text-secondary">
+                                <li>Return to GradeView Online and find the workbook in <strong>Imported Grade Files</strong>.</li>
+                                <li>Make sure the latest Excel changes are synchronized.</li>
+                                <li>Click <strong>Compute</strong> and wait for the computation to finish.</li>
+                                <li>Review the updated student grades.</li>
+                            </ol>
+                            <div class="alert alert-info small mt-2 mb-0">Compute uses the latest synchronized workbook, not the original import.</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3 mb-4">
+                        <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle p-2"><i class="fas fa-download"></i></span>
+                        <div>
+                            <h6 class="fw-bold mb-1">Step 7 – Download a Copy (Optional)</h6>
+                            <ol class="mb-0 small text-secondary">
+                                <li>Find the imported workbook and click <strong>Download</strong>.</li>
+                                <li>A copy of the latest server-side workbook is saved to your computer.</li>
+                                <li>Use this for a backup or offline copy. It is not required when using Open and auto-sync.</li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-primary d-flex gap-2 align-items-start mb-4">
+                        <i class="fas fa-circle-info mt-1"></i>
+                        <div class="small"><strong>Important Reminder:</strong> The Desktop Helper must be running for Excel integration (Open / auto-save). Without it, use View for a read-only preview.</div>
+                    </div>
+
+                    <h6 class="fw-bold"><i class="fas fa-screwdriver-wrench me-2"></i>Common Problems and Solutions</h6>
+                    <div class="accordion accordion-flush small" id="manageGradeHelpAccordion">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header"><button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#mgHelp1">Open says the desktop helper is not running</button></h2>
+                            <div id="mgHelp1" class="accordion-collapse collapse" data-bs-parent="#manageGradeHelpAccordion"><div class="accordion-body text-secondary">Start the GradeView Desktop Helper on your Windows computer, make sure it is running on port 8765, then click Open again.</div></div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header"><button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#mgHelp2">127.0.0.1 refused to connect</button></h2>
+                            <div id="mgHelp2" class="accordion-collapse collapse" data-bs-parent="#manageGradeHelpAccordion"><div class="accordion-body text-secondary">Check whether the Python desktop helper is running. Open <code>http://127.0.0.1:8765/ping</code> in your browser; a running helper returns a success response. Restart the helper if needed.</div></div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header"><button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#mgHelp3">Excel does not open</button></h2>
+                            <div id="mgHelp3" class="accordion-collapse collapse" data-bs-parent="#manageGradeHelpAccordion"><div class="accordion-body text-secondary">Check that Microsoft Excel is installed and is the default app for .xlsx files, that the helper is running, then try again.</div></div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header"><button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#mgHelp4">Changes are not appearing online</button></h2>
+                            <div id="mgHelp4" class="accordion-collapse collapse" data-bs-parent="#manageGradeHelpAccordion"><div class="accordion-body text-secondary">Press Ctrl + S in Excel, wait for synchronization, check the helper status, and resolve any sync errors before computing.</div></div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header"><button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#mgHelp5">Compute uses outdated grades</button></h2>
+                            <div id="mgHelp5" class="accordion-collapse collapse" data-bs-parent="#manageGradeHelpAccordion"><div class="accordion-body text-secondary">Re-open the workbook if needed, make sure the latest changes are synchronized, and click Compute only after a successful sync.</div></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
