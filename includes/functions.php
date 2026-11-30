@@ -61,56 +61,65 @@ function generateSessionFingerprint() {
  * Validates the current session against hijacking, fixation, and timeouts.
  * This should be called on every authenticated page.
  */
-function validateSession() {
-    $max_inactivity_time = 1800; // 30 minutes
-    $max_session_lifetime = 28800; // 8 hours
 
-    // 1. Check if user is logged in at all
+function validateSession($isApiRequest = false) {
+    $max_inactivity_time = 1800;
+    $max_session_lifetime = 28800;
+
+    // Handle invalid or expired sessions.
+    $invalidate = function($reason) use ($isApiRequest) {
+        session_unset();
+        session_destroy();
+
+        if ($isApiRequest) {
+            http_response_code(401);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'error' => 'Your session has expired. Please log in again.',
+                'reason' => $reason
+            ]);
+            exit;
+        }
+
+        redirect('index.php?reason=' . urlencode($reason));
+    };
+
+    // Check login status.
     if (!isLoggedIn()) {
-        // If this function is called, the user MUST be logged in.
-        // If not, the session is invalid. Destroy and redirect to ensure a clean state.
-        session_unset();
-        session_destroy();
-        redirect('index.php?reason=invalid_session');
+        $invalidate('invalid_session');
     }
 
-    // 2. Check for absolute session lifetime
-    if (isset($_SESSION['login_time']) && (time() - $_SESSION['login_time'] > $max_session_lifetime)) {
-        session_unset();
-        session_destroy();
-        redirect('index.php?reason=expired');
+    // Check absolute session lifetime.
+    if (isset($_SESSION['login_time']) &&
+        (time() - $_SESSION['login_time'] > $max_session_lifetime)) {
+        $invalidate('expired');
     }
 
-    // 3. Check for inactivity timeout
-    if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity'] > $max_inactivity_time)) {
-        session_unset();
-        session_destroy();
-        redirect('index.php?reason=inactive');
+    // Check inactivity.
+    if (isset($_SESSION['last_activity']) &&
+        (time() - $_SESSION['last_activity'] > $max_inactivity_time)) {
+        $invalidate('inactive');
     }
-    $_SESSION['last_activity'] = time(); // Update last activity time
 
-    // 4. Periodically regenerate session ID to mitigate session fixation.
-    // Regenerate every 15 minutes.
-    if (empty($_SESSION['session_regenerated']) || (time() - $_SESSION['session_regenerated'] > 900)) {
+    $_SESSION['last_activity'] = time();
+
+    // Regenerate session ID every 15 minutes.
+    if (empty($_SESSION['session_regenerated']) ||
+        (time() - $_SESSION['session_regenerated'] > 900)) {
         session_regenerate_id(true);
         $_SESSION['session_regenerated'] = time();
     }
 
-    // 5. Check for session fingerprint to mitigate hijacking.
+    // Check session fingerprint.
     if (isset($_SESSION['session_fingerprint'])) {
         if ($_SESSION['session_fingerprint'] !== generateSessionFingerprint()) {
-            // Fingerprint mismatch. This could be a hijack attempt.
-            session_unset();
-            session_destroy();
-            redirect('index.php?reason=hijack_attempt');
+            $invalidate('hijack_attempt');
         }
     } else {
-        // If fingerprint isn't set on a logged-in session, it's invalid.
-        session_unset();
-        session_destroy();
-        redirect('index.php?reason=invalid_session');
+        $invalidate('invalid_session');
     }
 }
+
 
 /**
  * Sets up the session with security values after a successful login.

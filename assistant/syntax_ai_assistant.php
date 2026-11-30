@@ -3,7 +3,7 @@ include '../includes/conn.php';
 include '../includes/functions.php';
 include '../includes/ai_config.php';
 
-validateSession();
+validateSession(true);
 
 if (!isLoggedIn()) {
     http_response_code(403);
@@ -182,100 +182,449 @@ function ai_gemini_payload($system, $contents) {
 }
 
 /** Non-streaming generation. Returns ['ok'=>bool,'text'=>string,'error'=>?string]. */
+
 function ai_gemini_generate($system, $contents) {
-    if (!defined('GEMINI_API_KEY') || GEMINI_API_KEY === '') {
-        return ['ok' => false, 'text' => '', 'error' => 'The AI service is not configured. Set GEMINI_API_KEY on the server.'];
+
+    // Check API key
+    $apiKey = trim((string) GEMINI_API_KEY);
+
+    if (!defined('GEMINI_API_KEY') || $apiKey === '') {
+        return [
+            'ok' => false,
+            'text' => '',
+            'error' => 'Gemini API key is missing. Check GEMINI_API_KEY in Railway Variables.'
+        ];
     }
+
+    // Validate request payload
     $payload = ai_gemini_payload($system, $contents);
-    $lastErr = 'The AI service is unavailable.';
+
+    if ($payload === false) {
+        return [
+            'ok' => false,
+            'text' => '',
+            'error' => 'Failed to prepare the Gemini request.'
+        ];
+    }
+
+    $lastErr = 'Gemini service is unavailable.';
+
     foreach (ai_model_candidates() as $model) {
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':generateContent?key=' . GEMINI_API_KEY;
+
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'
+            . rawurlencode($model) . ':generateContent';
+
         $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 45);
+
+        if ($ch === false) {
+            $lastErr = 'Unable to initialize the Gemini connection.';
+            continue;
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+                'x-goog-api-key: ' . $apiKey
+            ],
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 60,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2
+        ]);
+
         $res = curl_exec($ch);
-        $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlErr = curl_error($ch);
+
         curl_close($ch);
-        if ($res && $http === 200) {
-            $data = json_decode($res, true);
-            $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
-            if (is_string($text) && trim($text) !== '') { return ['ok' => true, 'text' => trim($text), 'error' => null]; }
-            $lastErr = 'The AI service returned an empty response.';
-        } else {
-            $j = $res ? json_decode($res, true) : null;
-            $msg = $j['error']['message'] ?? ($curlErr !== '' ? $curlErr : "HTTP $http");
-            if (in_array($http, [400, 401, 403, 404], true)) {
-                $lastErr = $http === 401 || $http === 403
-                    ? 'The AI service rejected the API key. Check GEMINI_API_KEY.'
-                    : 'The configured AI model is not available for this API key.';
+
+        // Connection error
+        if ($res === false) {
+            $lastErr = 'Gemini connection failed: ' . $curlErr;
+            continue;
+        }
+
+        $data = json_decode($res, true);
+
+        if (!is_array($data)) {
+            $lastErr = 'Gemini returned an invalid response.';
+            continue;
+        }
+
+        // Successful HTTP response
+        if ($http >= 200 && $http < 300) {
+
+            // Check for safety or other response feedback
+            $candidate = $data['candidates'][0] ?? null;
+
+            if (!$candidate) {
+                $blockReason = $data['promptFeedback']['blockReason'] ?? '';
+
+                $lastErr = $blockReason !== ''
+                    ? 'Gemini blocked the request: ' . $blockReason
+                    : 'Gemini returned no response candidate.';
+
                 continue;
             }
-            if ($http === 429) { return ['ok' => false, 'text' => '', 'error' => 'The AI service is receiving too many requests. Please try again in a moment.']; }
-            $lastErr = 'The AI service failed: ' . $msg;
+
+            // Collect all text parts, not just the first one
+            $text = '';
+
+            foreach (($candidate['content']['parts'] ?? []) as $part) {
+                if (isset($part['text']) && is_string($part['text'])) {
+                    $text .= $part['text'];
+                }
+            }
+
+            if (trim($text) !== '') {
+                return [
+                    'ok' => true,
+                    'text' => trim($text),
+                    'error' => null
+                ];
+            }
+
+            $finishReason = $candidate['finishReason'] ?? 'UNKNOWN';
+
+            $lastErr = 'Gemini returned no text. Finish reason: ' . $finishReason;
+
+            continue;
+        }
+
+        // Read Google's actual error message
+        $googleError = $data['error']['message'] ?? 'Unknown Gemini API error';
+
+        switch ($http) {
+
+            case 400:
+                $lastErr = 'Invalid Gemini request: ' . $googleError;
+                break;
+
+            case 401:
+            case 403:
+                $lastErr = 'Gemini API authentication or permission error. Check your API key and Google AI Studio project.';
+                break;
+
+            case 404:
+                $lastErr = 'Gemini model not found: ' . $model;
+                continue 2;
+
+            case 429:
+                return [
+                    'ok' => false,
+                    'text' => '',
+                    'error' => 'Gemini API quota or rate limit reached. Please try again later.'
+                ];
+
+            case 500:
+            case 502:
+            case 503:
+                $lastErr = 'Gemini is temporarily unavailable. Please try again.';
+                break;
+
+            default:
+                $lastErr = 'Gemini API error (HTTP ' . $http . '): ' . $googleError;
+                break;
         }
     }
-    return ['ok' => false, 'text' => '', 'error' => $lastErr];
+
+    return [
+        'ok' => false,
+        'text' => '',
+        'error' => $lastErr
+    ];
 }
+
 
 /**
  * Streaming generation. Calls $emit($deltaText) for each chunk.
  * Returns ['ok'=>bool,'text'=>string,'error'=>?string].
  */
+
+/**
+ * Reliable Gemini streaming generation.
+ * Handles partial SSE chunks, multiple text parts,
+ * API errors, timeouts and empty responses.
+ */
 function ai_gemini_stream($system, $contents, $emit) {
-    if (!defined('GEMINI_API_KEY') || GEMINI_API_KEY === '') {
-        return ['ok' => false, 'text' => '', 'error' => 'The AI service is not configured. Set GEMINI_API_KEY on the server.'];
+
+    $apiKey = defined('GEMINI_API_KEY')
+        ? trim((string) GEMINI_API_KEY)
+        : '';
+
+    if ($apiKey === '') {
+        return [
+            'ok' => false,
+            'text' => '',
+            'error' => 'Gemini API key is missing. Check Railway Variables.'
+        ];
     }
+
     $payload = ai_gemini_payload($system, $contents);
-    $lastErr = 'The AI service is unavailable.';
-    foreach (ai_model_candidates() as $model) {
-        $full = '';
-        $emitted = false;
-        $streamErr = '';
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':streamGenerateContent?alt=sse&key=' . GEMINI_API_KEY;
+
+    if ($payload === false) {
+        return [
+            'ok' => false,
+            'text' => '',
+            'error' => 'Failed to prepare the Gemini request.'
+        ];
+    }
+
+    $models = ai_model_candidates();
+
+    if (empty($models)) {
+        return [
+            'ok' => false,
+            'text' => '',
+            'error' => 'No Gemini model is configured.'
+        ];
+    }
+
+    $lastError = 'Gemini service is unavailable.';
+
+    foreach ($models as $model) {
+
+        $fullText = '';
+        $buffer = '';
+        $rawBody = '';
+        $streamError = '';
+        $aborted = false;
+
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'
+            . rawurlencode($model)
+            . ':streamGenerateContent?alt=sse';
+
         $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, false);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($ch, $chunk) use (&$full, &$emitted, &$streamErr, $emit) {
-            if (connection_aborted()) { return -1; }
-            foreach (preg_split('/\r?\n/', $chunk) as $line) {
-                if (strpos($line, 'data:') !== 0) { continue; }
-                $j = json_decode(trim(substr($line, 5)), true);
-                if (!is_array($j)) { continue; }
-                if (isset($j['error'])) { $streamErr = $j['error']['message'] ?? 'AI error'; continue; }
-                $t = $j['candidates'][0]['content']['parts'][0]['text'] ?? '';
-                if (is_string($t) && $t !== '') {
-                    $full .= $t;
-                    if (!$emitted) { $emitted = true; }
-                    $emit($t);
-                }
-            }
-            return strlen($chunk);
-        });
-        curl_exec($ch);
-        $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr = curl_error($ch);
-        curl_close($ch);
-        if (connection_aborted()) { return ['ok' => false, 'text' => $full, 'error' => 'aborted']; }
-        if ($http === 200 && trim($full) !== '') { return ['ok' => true, 'text' => $full, 'error' => null]; }
-        if (!$emitted && in_array($http, [400, 401, 403, 404], true)) {
-            $lastErr = ($http === 401 || $http === 403)
-                ? 'The AI service rejected the API key. Check GEMINI_API_KEY.'
-                : 'The configured AI model is not available for this API key.';
+
+        if ($ch === false) {
+            $lastError = 'Unable to initialize the Gemini connection.';
             continue;
         }
-        if ($http === 429) { return ['ok' => false, 'text' => $full, 'error' => 'The AI service is receiving too many requests. Please try again in a moment.']; }
-        $lastErr = $streamErr !== '' ? $streamErr : ($curlErr !== '' ? $curlErr : "HTTP $http");
-        if ($emitted) { return ['ok' => false, 'text' => $full, 'error' => $lastErr]; }
+
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => false,
+
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+                'Accept: text/event-stream',
+                'x-goog-api-key: ' . $apiKey
+            ],
+
+            CURLOPT_POSTFIELDS => $payload,
+
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 90,
+
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+
+            CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (
+                &$buffer,
+                &$rawBody,
+                &$fullText,
+                &$streamError,
+                &$aborted,
+                $emit
+            ) {
+
+                if (connection_aborted()) {
+                    $aborted = true;
+                    return 0;
+                }
+
+                $rawBody .= $chunk;
+                $buffer .= $chunk;
+
+                // Process only complete SSE events.
+                while (($position = strpos($buffer, "\n\n")) !== false
+                    || ($position = strpos($buffer, "\r\n\r\n")) !== false) {
+
+                    // Determine the actual event separator.
+                    $separatorLength = 2;
+
+                    if (substr($buffer, $position, 4) === "\r\n\r\n") {
+                        $separatorLength = 4;
+                    }
+
+                    $event = substr($buffer, 0, $position);
+
+                    $buffer = substr(
+                        $buffer,
+                        $position + $separatorLength
+                    );
+
+                    $dataLines = [];
+
+                    foreach (preg_split('/\r?\n/', $event) as $line) {
+                        if (strpos($line, 'data:') === 0) {
+                            $dataLines[] = ltrim(substr($line, 5));
+                        }
+                    }
+
+                    if (empty($dataLines)) {
+                        continue;
+                    }
+
+                    $json = implode("\n", $dataLines);
+                    $decoded = json_decode($json, true);
+
+                    if (!is_array($decoded)) {
+                        continue;
+                    }
+
+                    if (isset($decoded['error'])) {
+                        $streamError = $decoded['error']['message']
+                            ?? 'Gemini returned a streaming error.';
+                        continue;
+                    }
+
+                    $parts = $decoded['candidates'][0]['content']['parts'] ?? [];
+
+                    foreach ($parts as $part) {
+
+                        if (!isset($part['text']) || !is_string($part['text'])) {
+                            continue;
+                        }
+
+                        $text = $part['text'];
+
+                        if ($text === '') {
+                            continue;
+                        }
+
+                        $fullText .= $text;
+
+                        // Send the received text to the chat interface.
+                        $emit($text);
+                    }
+
+                    $finishReason = $decoded['candidates'][0]['finishReason'] ?? '';
+
+                    if ($finishReason === 'SAFETY') {
+                        $streamError = 'Gemini blocked the response because of its safety filters.';
+                    }
+                }
+
+                return strlen($chunk);
+            }
+        ]);
+
+        curl_exec($ch);
+
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+
+        curl_close($ch);
+
+        if ($aborted || connection_aborted()) {
+            return [
+                'ok' => false,
+                'text' => $fullText,
+                'error' => 'aborted'
+            ];
+        }
+
+        // Process a final SSE event if it has no trailing blank line.
+        if (trim($buffer) !== '') {
+
+            $dataLines = [];
+
+            foreach (preg_split('/\r?\n/', $buffer) as $line) {
+                if (strpos($line, 'data:') === 0) {
+                    $dataLines[] = ltrim(substr($line, 5));
+                }
+            }
+
+            if (!empty($dataLines)) {
+
+                $decoded = json_decode(implode("\n", $dataLines), true);
+
+                if (is_array($decoded)) {
+
+                    if (isset($decoded['error'])) {
+                        $streamError = $decoded['error']['message']
+                            ?? 'Gemini streaming error.';
+                    }
+
+                    $parts = $decoded['candidates'][0]['content']['parts'] ?? [];
+
+                    foreach ($parts as $part) {
+                        if (isset($part['text']) && is_string($part['text'])) {
+                            $text = $part['text'];
+
+                            if ($text !== '') {
+                                $fullText .= $text;
+                                $emit($text);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Successful response
+        if ($httpCode >= 200 && $httpCode < 300 && trim($fullText) !== '') {
+
+            return [
+                'ok' => true,
+                'text' => trim($fullText),
+                'error' => null
+            ];
+        }
+
+        // Read Google's error response.
+        $errorData = json_decode($rawBody, true);
+
+        $googleError = $errorData['error']['message'] ?? '';
+
+        if ($httpCode === 400) {
+            $lastError = 'Invalid Gemini request: '
+                . ($googleError ?: 'Check the request configuration.');
+        } elseif ($httpCode === 401 || $httpCode === 403) {
+            $lastError = 'Gemini rejected the API key or its permissions. Check Railway Variables.';
+        } elseif ($httpCode === 404) {
+            $lastError = 'Gemini model not found: ' . $model;
+        } elseif ($httpCode === 429) {
+            return [
+                'ok' => false,
+                'text' => '',
+                'error' => 'Gemini API quota or rate limit reached. Please try again later.'
+            ];
+        } elseif ($httpCode >= 500) {
+            $lastError = 'Gemini server error (HTTP ' . $httpCode . '). Please try again.';
+        } elseif ($httpCode === 0) {
+            $lastError = 'Gemini connection failed: '
+                . ($curlError ?: 'No HTTP response received.');
+        } elseif (trim($fullText) === '' && $streamError !== '') {
+            $lastError = $streamError;
+        } elseif (trim($fullText) === '') {
+            $lastError = 'Gemini returned no text. HTTP status: ' . $httpCode;
+        } else {
+            $lastError = 'Gemini streaming failed: '
+                . ($googleError ?: $streamError ?: $curlError ?: 'Unknown error.');
+        }
+
+        // Do not retry after partial text has already been sent.
+        if (trim($fullText) !== '') {
+            return [
+                'ok' => false,
+                'text' => $fullText,
+                'error' => $lastError
+            ];
+        }
     }
-    return ['ok' => false, 'text' => '', 'error' => $lastErr];
+
+    return [
+        'ok' => false,
+        'text' => '',
+        'error' => $lastError
+    ];
 }
+
 
 /** Return a permitted destination URL for imperative navigation requests. */
 function ai_detect_nav($role, $query) {
