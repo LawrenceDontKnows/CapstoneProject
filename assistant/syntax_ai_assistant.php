@@ -238,6 +238,7 @@ function ai_gemini_generate($system, $contents) {
         $res = curl_exec($ch);
         $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlErr = curl_error($ch);
+        
 
         curl_close($ch);
 
@@ -349,6 +350,7 @@ function ai_gemini_generate($system, $contents) {
  * Handles partial SSE chunks, multiple text parts,
  * API errors, timeouts and empty responses.
  */
+
 function ai_gemini_stream($system, $contents, $emit) {
 
     $apiKey = defined('GEMINI_API_KEY')
@@ -404,6 +406,10 @@ function ai_gemini_stream($system, $contents, $emit) {
             continue;
         }
 
+        // Measure Gemini streaming performance.
+        $streamStartedAt = microtime(true);
+        $firstChunkAt = null;
+
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_RETURNTRANSFER => false,
@@ -428,8 +434,14 @@ function ai_gemini_stream($system, $contents, $emit) {
                 &$fullText,
                 &$streamError,
                 &$aborted,
+                &$firstChunkAt,
                 $emit
             ) {
+
+                // Record when PHP receives its first data from Gemini.
+                if ($firstChunkAt === null) {
+                    $firstChunkAt = microtime(true);
+                }
 
                 if (connection_aborted()) {
                     $aborted = true;
@@ -439,22 +451,22 @@ function ai_gemini_stream($system, $contents, $emit) {
                 $rawBody .= $chunk;
                 $buffer .= $chunk;
 
-                // Process only complete SSE events.
-                while (($position = strpos($buffer, "\n\n")) !== false
-                    || ($position = strpos($buffer, "\r\n\r\n")) !== false) {
+                // Process complete SSE events, supporting LF and CRLF.
+                while (preg_match(
+                    "/\r?\n\r?\n/",
+                    $buffer,
+                    $matches,
+                    PREG_OFFSET_CAPTURE
+                )) {
 
-                    // Determine the actual event separator.
-                    $separatorLength = 2;
-
-                    if (substr($buffer, $position, 4) === "\r\n\r\n") {
-                        $separatorLength = 4;
-                    }
+                    $separator = $matches[0][0];
+                    $position = $matches[0][1];
 
                     $event = substr($buffer, 0, $position);
 
                     $buffer = substr(
                         $buffer,
-                        $position + $separatorLength
+                        $position + strlen($separator)
                     );
 
                     $dataLines = [];
@@ -469,8 +481,10 @@ function ai_gemini_stream($system, $contents, $emit) {
                         continue;
                     }
 
-                    $json = implode("\n", $dataLines);
-                    $decoded = json_decode($json, true);
+                    $decoded = json_decode(
+                        implode("\n", $dataLines),
+                        true
+                    );
 
                     if (!is_array($decoded)) {
                         continue;
@@ -498,7 +512,7 @@ function ai_gemini_stream($system, $contents, $emit) {
 
                         $fullText .= $text;
 
-                        // Send the received text to the chat interface.
+                        // Immediately send each text chunk to the browser.
                         $emit($text);
                     }
 
@@ -513,7 +527,26 @@ function ai_gemini_stream($system, $contents, $emit) {
             }
         ]);
 
-        curl_exec($ch);
+        $curlResult = curl_exec($ch);
+
+        // Measure first received data and total Gemini request time.
+        $firstChunkTime = $firstChunkAt !== null
+            ? round($firstChunkAt - $streamStartedAt, 2)
+            : null;
+
+        $totalStreamTime = round(
+            microtime(true) - $streamStartedAt,
+            2
+        );
+
+        error_log(
+            '[Syntax AI Timing] Model: ' . $model .
+            ' | First chunk: ' .
+            ($firstChunkTime !== null
+                ? $firstChunkTime . ' seconds'
+                : 'No chunk received') .
+            ' | Total: ' . $totalStreamTime . ' seconds'
+        );
 
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
@@ -528,7 +561,7 @@ function ai_gemini_stream($system, $contents, $emit) {
             ];
         }
 
-        // Process a final SSE event if it has no trailing blank line.
+        // Process the final event if it has no trailing blank line.
         if (trim($buffer) !== '') {
 
             $dataLines = [];
@@ -541,7 +574,10 @@ function ai_gemini_stream($system, $contents, $emit) {
 
             if (!empty($dataLines)) {
 
-                $decoded = json_decode(implode("\n", $dataLines), true);
+                $decoded = json_decode(
+                    implode("\n", $dataLines),
+                    true
+                );
 
                 if (is_array($decoded)) {
 
@@ -553,22 +589,29 @@ function ai_gemini_stream($system, $contents, $emit) {
                     $parts = $decoded['candidates'][0]['content']['parts'] ?? [];
 
                     foreach ($parts as $part) {
-                        if (isset($part['text']) && is_string($part['text'])) {
-                            $text = $part['text'];
 
-                            if ($text !== '') {
-                                $fullText .= $text;
-                                $emit($text);
-                            }
+                        if (!isset($part['text']) || !is_string($part['text'])) {
+                            continue;
+                        }
+
+                        $text = $part['text'];
+
+                        if ($text !== '') {
+                            $fullText .= $text;
+                            $emit($text);
                         }
                     }
                 }
             }
         }
 
-        // Successful response
-        if ($httpCode >= 200 && $httpCode < 300 && trim($fullText) !== '') {
-
+        // Successful response.
+        if (
+            $curlResult !== false &&
+            $httpCode >= 200 &&
+            $httpCode < 300 &&
+            trim($fullText) !== ''
+        ) {
             return [
                 'ok' => true,
                 'text' => trim($fullText),
@@ -578,37 +621,44 @@ function ai_gemini_stream($system, $contents, $emit) {
 
         // Read Google's error response.
         $errorData = json_decode($rawBody, true);
-
         $googleError = $errorData['error']['message'] ?? '';
 
         if ($httpCode === 400) {
             $lastError = 'Invalid Gemini request: '
                 . ($googleError ?: 'Check the request configuration.');
+
         } elseif ($httpCode === 401 || $httpCode === 403) {
             $lastError = 'Gemini rejected the API key or its permissions. Check Railway Variables.';
+
         } elseif ($httpCode === 404) {
             $lastError = 'Gemini model not found: ' . $model;
+
         } elseif ($httpCode === 429) {
             return [
                 'ok' => false,
                 'text' => '',
                 'error' => 'Gemini API quota or rate limit reached. Please try again later.'
             ];
+
         } elseif ($httpCode >= 500) {
             $lastError = 'Gemini server error (HTTP ' . $httpCode . '). Please try again.';
-        } elseif ($httpCode === 0) {
+
+        } elseif ($curlResult === false || $httpCode === 0) {
             $lastError = 'Gemini connection failed: '
                 . ($curlError ?: 'No HTTP response received.');
-        } elseif (trim($fullText) === '' && $streamError !== '') {
+
+        } elseif ($streamError !== '') {
             $lastError = $streamError;
+
         } elseif (trim($fullText) === '') {
             $lastError = 'Gemini returned no text. HTTP status: ' . $httpCode;
+
         } else {
             $lastError = 'Gemini streaming failed: '
-                . ($googleError ?: $streamError ?: $curlError ?: 'Unknown error.');
+                . ($googleError ?: $curlError ?: 'Unknown error.');
         }
 
-        // Do not retry after partial text has already been sent.
+        // Do not retry after text has already been sent to the browser.
         if (trim($fullText) !== '') {
             return [
                 'ok' => false,
