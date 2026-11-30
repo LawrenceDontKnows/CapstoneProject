@@ -838,14 +838,32 @@ $system = ai_system_instruction($role, $page, $tab, $module, $prevTab, ai_role_c
 $contents = ai_build_contents($history, $query);
 $nav = $regenerate ? null : ai_detect_nav($role, $query);
 
-// SSE headers
-header('Content-Type: text/event-stream; charset=utf-8');
-header('Cache-Control: no-cache, no-transform');
-header('X-Accel-Buffering: no');
+
+// SSE headers and streaming configuration
+@ini_set('output_buffering', '0');
 @ini_set('zlib.output_compression', '0');
+@ini_set('implicit_flush', '1');
+
+if (function_exists('apache_setenv')) {
+    @apache_setenv('no-gzip', '1');
+}
+
+while (ob_get_level() > 0) {
+    @ob_end_clean();
+}
+
+header('Content-Type: text/event-stream; charset=utf-8');
+header('Cache-Control: no-cache, no-store, no-transform');
+header('X-Accel-Buffering: no');
+header('Content-Encoding: identity');
+
 set_time_limit(0);
-while (ob_get_level() > 0) { ob_end_flush(); }
 ob_implicit_flush(true);
+
+// Initial SSE comment to encourage intermediaries to flush.
+echo ':' . str_repeat(' ', 2048) . "\n\n";
+flush();
+
 
 ai_sse(['meta' => ['conversation_id' => $cid, 'title' => $conv['title'] ?? '', 'navigate' => $nav]]);
 
