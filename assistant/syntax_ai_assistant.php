@@ -235,16 +235,16 @@ function ai_gemini_generate($system, $contents) {
             CURLOPT_SSL_VERIFYHOST => 2
         ]);
 
-        $res = curl_exec($ch);
-        $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr = curl_error($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        $curlErrno = curl_errno($ch);
         
 
-        curl_close($ch);
+        unset($ch);
 
         // Connection error
         if ($res === false) {
-            $lastErr = 'Gemini connection failed: ' . $curlErr;
+            $lastErr = 'Gemini connection failed: ' . $curlError;
             continue;
         }
 
@@ -256,7 +256,7 @@ function ai_gemini_generate($system, $contents) {
         }
 
         // Successful HTTP response
-        if ($http >= 200 && $http < 300) {
+        if ($httpCode >= 200 && $httpCode < 300) {
 
             // Check for safety or other response feedback
             $candidate = $data['candidates'][0] ?? null;
@@ -298,7 +298,7 @@ function ai_gemini_generate($system, $contents) {
         // Read Google's actual error message
         $googleError = $data['error']['message'] ?? 'Unknown Gemini API error';
 
-        switch ($http) {
+        switch ($httpCode) {
 
             case 400:
                 $lastErr = 'Invalid Gemini request: ' . $googleError;
@@ -327,7 +327,7 @@ function ai_gemini_generate($system, $contents) {
                 break;
 
             default:
-                $lastErr = 'Gemini API error (HTTP ' . $http . '): ' . $googleError;
+                $lastErr = 'Gemini API error (HTTP ' . $httpCode . '): ' . $googleError;
                 break;
         }
     }
@@ -550,8 +550,20 @@ function ai_gemini_stream($system, $contents, $emit) {
 
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
+        $curlErrno = curl_errno($ch);
 
-        curl_close($ch);
+        error_log(
+        '[Syntax AI Debug] Model: ' . $model .
+        ' | HTTP: ' . $httpCode .
+        ' | cURL Error Number: ' . $curlErrno .
+        ' | cURL Error: ' . ($curlError ?: 'None') .
+        ' | Response Bytes: ' . strlen($rawBody) .
+        ' | First Chunk: ' . ($firstChunkTime !== null
+        ? $firstChunkTime . ' seconds'
+        : 'None')
+);
+
+        unset($ch);
 
         if ($aborted || connection_aborted()) {
             return [
@@ -721,7 +733,7 @@ if ($action === 'status') {
     curl_setopt($ch, CURLOPT_TIMEOUT, 15);
     $res = curl_exec($ch);
     $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
     $available = false;
     if ($res && $http === 200) {
         $data = json_decode($res, true);
