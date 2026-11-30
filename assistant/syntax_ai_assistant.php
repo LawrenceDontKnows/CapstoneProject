@@ -646,11 +646,17 @@ function ai_gemini_stream($system, $contents, $emit) {
             $lastError = 'Gemini model not found: ' . $model;
 
         } elseif ($httpCode === 429) {
+            error_log(
+            '[Syntax AI 429] Model: ' . $model .
+            ' | Google response: ' . ($googleError ?: 'No details returned')
+
+            );
+            
             return [
                 'ok' => false,
                 'text' => '',
                 'error' => 'Gemini API quota or rate limit reached. Please try again later.'
-            ];
+                    ];
 
         } elseif ($httpCode >= 500) {
             $lastError = 'Gemini server error (HTTP ' . $httpCode . '). Please try again.';
