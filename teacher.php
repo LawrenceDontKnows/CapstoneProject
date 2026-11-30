@@ -1911,6 +1911,7 @@ $students = $students_stmt->fetchAll();
                                     </div>
                                 </form>
                             </div>
+                        </div>
                     </div>
 
                     <div class="tab-pane fade <?php echo $active_tab === 'manage-grades' ? 'show active' : ''; ?>" id="manage-grades">
