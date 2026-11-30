@@ -1004,6 +1004,14 @@ function resolveImportStudent($pdo, $row) {
     $first = getImportValue($row, ['first_name']);
     $last = getImportValue($row, ['last_name']);
 
+    // If the row carries a strong identifier (Student ID / username / email) but
+    // none of them matched, do NOT fall back to the name: similar names must
+    // never cause a grade to be written to the wrong student.
+    $hasStrongId = ($idRaw !== null && $idRaw !== '')
+        || ($uname !== null && $uname !== '')
+        || ($email !== null && $email !== '');
+    if ($hasStrongId) { return null; }
+
     if ($nameRaw !== null && $nameRaw !== '') {
         $nameRaw = trim($nameRaw);
         $st = $pdo->prepare($base . " AND (LOWER(CONCAT(first_name,' ',last_name)) = LOWER(?) OR LOWER(CONCAT(last_name,', ',first_name)) = LOWER(?) OR LOWER(CONCAT(last_name,' ',first_name)) = LOWER(?)) LIMIT 1");
@@ -1084,6 +1092,47 @@ function importComputeGrades($pdo, $filePath, $originalName, $subjectId, $teache
         return $result;
     }
 
+    // Authorization: the teacher must own the subject, or it must be a global
+    // subject, or the teacher must already have grade records for it.
+    try {
+        $auth = $pdo->prepare("SELECT 1 FROM subjects s WHERE s.id = ? AND (s.teacher_id = ? OR s.teacher_id IS NULL OR EXISTS (SELECT 1 FROM grades g WHERE g.subject_id = s.id AND g.teacher_id = ?)) LIMIT 1");
+        $auth->execute([$subjectId, $teacherId, $teacherId]);
+        if ($auth->fetchColumn() === false) {
+            $result['error'] = 'You are not authorized to compute grades for this subject.';
+            return $result;
+        }
+    } catch (Throwable $e) {
+        $result['error'] = 'Could not verify subject authorization: ' . $e->getMessage();
+        return $result;
+    }
+
+    // Official enrollment for this subject in this teacher's ledger. A student is
+    // "enrolled" when a grades row already exists for (student_id, subject_id)
+    // owned by this teacher. Students without that row are never updated.
+    $enrolled = [];
+    try {
+        $es = $pdo->prepare("SELECT g.student_id, u.username, u.first_name, u.last_name FROM grades g JOIN users u ON u.id = g.student_id WHERE g.subject_id = ? AND g.teacher_id = ? AND u.role = 'student' AND u.status = 'active'");
+        $es->execute([$subjectId, $teacherId]);
+        foreach ($es->fetchAll(PDO::FETCH_ASSOC) as $e) {
+            $label = trim(($e['first_name'] ?? '') . ' ' . ($e['last_name'] ?? ''));
+            $enrolled[(int)$e['student_id']] = $label !== '' ? $label : (string)($e['username'] ?? '');
+        }
+    } catch (Throwable $e) {
+        $result['error'] = 'Could not load enrolled students: ' . $e->getMessage();
+        return $result;
+    }
+
+    $result = array_merge($result, [
+        'total_enrolled' => count($enrolled),
+        'found'          => 0,
+        'matched'        => 0,
+        'inserted'       => 0,
+        'new_records'    => 0,
+        'not_enrolled'   => [],
+        'missing'        => [],
+        'failed'         => [],
+    ]);
+
     $periods    = ['prelim', 'midterm', 'prefinal', 'final'];
     $components = ['quiz', 'cs', 'attendance', 'laboratory', 'online', 'exam'];
     $scoreCols  = [];
@@ -1136,7 +1185,10 @@ function importComputeGrades($pdo, $filePath, $originalName, $subjectId, $teache
         return $result;
     }
 
+    $pdo->beginTransaction();
+    $matchedIds = [];
     foreach ($rows as $idx => $row) {
+        $result['found']++;
         $student = resolveImportStudent($pdo, $row);
         if (!$student) {
             $result['skipped']++;
@@ -1151,6 +1203,16 @@ function importComputeGrades($pdo, $filePath, $originalName, $subjectId, $teache
                 : ('Row ' . ($idx + 2));
             continue;
         }
+
+        // Subject restriction: never touch a student who is not officially
+        // enrolled in this subject in this teacher's ledger.
+        if (!isset($enrolled[(int)$student['id']])) {
+            $label = trim(($student['first_name'] ?? '') . ' ' . ($student['last_name'] ?? ''));
+            $result['not_enrolled'][] = $label !== '' ? $label : ('#' . (int)$student['id']);
+            continue;
+        }
+        $matchedIds[(int)$student['id']] = true;
+        $result['matched']++;
 
         // 1) Explicit overall grade column (aliases: overall, gwa, average, final_sem, ...).
         $finalGrade = null;
@@ -1226,11 +1288,70 @@ function importComputeGrades($pdo, $filePath, $originalName, $subjectId, $teache
 
         try {
             $upsert->execute($bind);
-            $result['updated']++;
+            if ($upsert->rowCount() === 1) {
+                $result['inserted']++;
+                $result['new_records']++;
+            } else {
+                $result['updated']++;
+            }
         } catch (Throwable $e) {
             $result['skipped']++;
+            $label = getImportValue($row, ['student_id', 'username', 'email', 'name']);
+            $result['failed'][] = ($label !== null && $label !== '') ? $label : ('Row ' . ($idx + 2));
         }
     }
 
+    if (!empty($result['failed'])) {
+        $pdo->rollBack();
+        $result['error'] = 'Database error: ' . count($result['failed']) . ' record(s) could not be saved. No changes were committed.';
+        return $result;
+    }
+
+    // Enrolled students who were not present in the workbook are reported but
+    // never deleted or zeroed.
+    $missingIds = array_diff(array_keys($enrolled), array_keys($matchedIds));
+    foreach ($missingIds as $mid) { $result['missing'][] = $enrolled[$mid]; }
+
+    try {
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        $result['error'] = 'Could not save grades: ' . $e->getMessage();
+    }
+
     return $result;
+}
+
+/**
+ * Build a human-readable summary of an importComputeGrades() result.
+ */
+function formatImportSummary($res) {
+    if (!is_array($res)) return '';
+    $updated = (int)($res['updated'] ?? 0);
+    $inserted = (int)($res['inserted'] ?? 0);
+    $parts = [];
+    $parts[] = 'Enrolled: ' . (int)($res['total_enrolled'] ?? 0);
+    $parts[] = 'Found in file: ' . (int)($res['found'] ?? 0);
+    $parts[] = 'Matched: ' . (int)($res['matched'] ?? 0);
+    $parts[] = 'Updated: ' . $updated;
+    $parts[] = 'New: ' . $inserted;
+    if (!empty($res['skipped'])) { $parts[] = 'Skipped: ' . (int)$res['skipped']; }
+    $msg = implode(' | ', $parts) . '.';
+    if (!empty($res['unmatched'])) {
+        $s = array_slice($res['unmatched'], 0, 3);
+        $msg .= ' Unmatched ID(s): ' . implode(', ', $s) . (count($res['unmatched']) > 3 ? ', ...' : '') . '.';
+    }
+    if (!empty($res['not_enrolled'])) {
+        $s = array_slice($res['not_enrolled'], 0, 3);
+        $msg .= ' Not enrolled: ' . implode(', ', $s) . (count($res['not_enrolled']) > 3 ? ', ...' : '') . '.';
+    }
+    if (!empty($res['missing'])) {
+        $s = array_slice($res['missing'], 0, 3);
+        $msg .= ' Missing from file: ' . implode(', ', $s) . (count($res['missing']) > 3 ? ', ...' : '') . '.';
+    }
+    if (!empty($res['failed'])) {
+        $s = array_slice($res['failed'], 0, 3);
+        $msg .= ' Failed: ' . implode(', ', $s) . (count($res['failed']) > 3 ? ', ...' : '') . '.';
+    }
+    return $msg;
 }

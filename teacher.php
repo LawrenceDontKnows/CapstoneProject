@@ -188,14 +188,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
                         if (!empty($res['error'])) {
                             $importNote = ["File imported, but grades were not computed: " . $res['error'], "warning"];
                         } else {
-                            $msg = "File imported. Computed grades for " . (int)$res['updated'] . " student(s)";
-                            if (!empty($res['skipped'])) { $msg .= "; " . (int)$res['skipped'] . " row(s) skipped"; }
-                            $msg .= ". Download it to edit in Excel, then import the saved file to refresh.";
-                            if (!empty($res['unmatched'])) {
-                                $sample = array_slice($res['unmatched'], 0, 3);
-                                $msg .= " Unmatched: " . implode(', ', $sample) . (count($res['unmatched']) > 3 ? ', ...' : '') . '.';
-                            }
-                            $importNote = [$msg, !empty($res['updated']) ? "success" : "warning"];
+                            $changed = (int)($res['updated'] ?? 0) + (int)($res['inserted'] ?? 0);
+                            $msg = "File imported. " . formatImportSummary($res)
+                                 . " Download it to edit in Excel, then import the saved file to refresh.";
+                            $importNote = [$msg, $changed > 0 ? "success" : "warning"];
                         }
                     }
                 }
@@ -289,14 +285,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'recom
                     $_SESSION['message'] = "Could not compute grades: " . $res['error'];
                     $_SESSION['message_type'] = "danger";
                 } else {
-                    $msg = "Recomputed grades for " . (int)$res['updated'] . " student(s)";
-                    if (!empty($res['skipped'])) { $msg .= "; " . (int)$res['skipped'] . " row(s) skipped"; }
-                    if (!empty($res['unmatched'])) {
-                        $sample = array_slice($res['unmatched'], 0, 3);
-                        $msg .= ". Unmatched: " . implode(', ', $sample) . (count($res['unmatched']) > 3 ? ', ...' : '');
-                    }
-                    $_SESSION['message'] = $msg . '.';
-                    $_SESSION['message_type'] = !empty($res['updated']) ? "success" : "warning";
+                    $changed = (int)($res['updated'] ?? 0) + (int)($res['inserted'] ?? 0);
+                    $_SESSION['message'] = "Recomputed. " . formatImportSummary($res);
+                    $_SESSION['message_type'] = $changed > 0 ? "success" : "warning";
                 }
             }
         }
@@ -358,8 +349,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
                     $_SESSION['message'] = "Changes saved, but grades were not recomputed: " . $res['error'];
                     $_SESSION['message_type'] = "warning";
                 } else {
-                    $_SESSION['message'] = "Changes saved. Recomputed grades for " . (int)$res['updated'] . " student(s).";
-                    $_SESSION['message_type'] = "success";
+                    $changed = (int)($res['updated'] ?? 0) + (int)($res['inserted'] ?? 0);
+                    $_SESSION['message'] = "Changes saved. " . formatImportSummary($res);
+                    $_SESSION['message_type'] = $changed > 0 ? "success" : "warning";
                 }
             }
         } else {
