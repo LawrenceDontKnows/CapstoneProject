@@ -1911,10 +1911,19 @@ $students = $students_stmt->fetchAll();
                                     </div>
                                 </form>
                             </div>
-                        </div>
                     </div>
 
-                    
+                    <div class="tab-pane fade <?php echo $active_tab === 'manage-grades' ? 'show active' : ''; ?>" id="manage-grades">
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <h4 class="fw-bold mb-1"><i class="fas fa-edit me-2 text-primary"></i>Manage Grade</h4>
+                                    <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#manageGradeHelpModal"><i class="fas fa-circle-question me-1"></i>Help</button>
+                                </div>
+                                <p class="text-muted small mb-0">Import an Excel grade file, then use <strong>Open</strong> to edit it in Excel with the desktop sync helper (auto-uploads on Ctrl+S), <strong>View</strong> for a read-only preview, <strong>Download</strong> for a copy, and <strong>Compute</strong> to calculate grades from the latest server copy.</p>
+                                <p class="text-muted small mb-0 mt-1"><i class="fas fa-circle-info me-1"></i><strong>Open</strong> launches Microsoft Excel via the desktop helper (edits auto-save on Ctrl+S). If the helper is not running, a message will tell you how to start it. <strong>View</strong> is a read-only browser preview.</p>
+                            </div>
+                        </div>
 
                         <div class="card border-0 shadow-sm mb-3">
                             <div class="card-body">
