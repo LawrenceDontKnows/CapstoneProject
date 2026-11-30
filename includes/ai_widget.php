@@ -397,54 +397,143 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
         btn.title = on ? 'Stop' : 'Send';
     }
 
-    async function streamChat(params, bubble) {
-        var ctrl = new AbortController();
-        state.abort = ctrl;
-        var res = await fetch('assistant/syntax_ai_assistant.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
-            body: new URLSearchParams(params).toString(),
-            signal: ctrl.signal
-        });
-        if (!res.ok || !res.body) { throw new Error('The assistant service is unavailable.'); }
-        var reader = res.body.getReader();
-        var decoder = new TextDecoder();
-        var buf = '', full = '', err = null, nav = null;
-        function consume(chunk) {
-            var line = chunk.trim();
-            if (!line.startsWith('data:')) { return; }
-            var payload = line.slice(5).trim();
-            if (!payload) { return; }
-            var j;
-            try { j = JSON.parse(payload); } catch (e) { return; }
-            if (j.meta) {
-                if (j.meta.conversation_id) {
-                    state.cid = j.meta.conversation_id;
-                    localStorage.setItem('gv_ai_cid', String(state.cid));
-                }
-                if (j.meta.navigate) { nav = j.meta.navigate; }
-            } else if (j.delta) {
-                full += j.delta;
-                bubble.innerHTML = gvMarkdown(full);
-                if (nearBottom()) { scrollBottom(true); }
-            } else if (j.error) {
-                err = j.error;
+    
+async function streamChat(params, bubble) {
+    var ctrl = new AbortController();
+    state.abort = ctrl;
+
+    var body = new URLSearchParams(params);
+    body.set('csrf_token', csrf);
+
+    var res = await fetch('assistant/syntax_ai_assistant.php', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'text/event-stream'
+        },
+        body: body.toString(),
+        signal: ctrl.signal
+    });
+
+    if (!res.ok) {
+        var errorText = await res.text();
+        var errorMessage = 'HTTP ' + res.status;
+
+        try {
+            var errorData = JSON.parse(errorText);
+            errorMessage = errorData.error || errorMessage;
+        } catch (e) {
+            if (errorText.trim()) {
+                errorMessage += ': ' + errorText.slice(0, 300);
             }
         }
-        while (true) {
-            var r = await reader.read();
-            if (r.done) { break; }
-            buf += decoder.decode(r.value, { stream: true });
-            var idx;
-            while ((idx = buf.indexOf('\n\n')) >= 0) {
-                consume(buf.slice(0, idx));
-                buf = buf.slice(idx + 2);
-            }
-        }
-        if (buf.trim() !== '') { consume(buf); }
-        state.abort = null;
-        return { full: full, error: err, navigate: nav };
+
+        throw new Error(errorMessage);
     }
+
+    if (!res.body) {
+        throw new Error('Your browser does not support response streaming.');
+    }
+
+    var reader = res.body.getReader();
+    var decoder = new TextDecoder();
+
+    var buffer = '';
+    var full = '';
+    var err = null;
+    var nav = null;
+
+    function consume(event) {
+        var lines = event.split(/\r?\n/);
+        var dataLines = [];
+
+        lines.forEach(function(line) {
+            if (line.indexOf('data:') === 0) {
+                dataLines.push(line.slice(5).trimStart());
+            }
+        });
+
+        if (!dataLines.length) return;
+
+        var j;
+
+        try {
+            j = JSON.parse(dataLines.join('\n'));
+        } catch (e) {
+            console.warn('Invalid AI stream event:', event);
+            return;
+        }
+
+        if (j.meta) {
+            if (j.meta.conversation_id) {
+                state.cid = j.meta.conversation_id;
+                localStorage.setItem('gv_ai_cid', String(state.cid));
+            }
+
+            if (j.meta.navigate) {
+                nav = j.meta.navigate;
+            }
+        }
+
+        if (typeof j.delta === 'string' && j.delta.length > 0) {
+            full += j.delta;
+            bubble.innerHTML = gvMarkdown(full);
+
+            if (nearBottom()) {
+                scrollBottom(true);
+            }
+        }
+
+        if (j.error) {
+            err = j.error;
+        }
+    }
+
+    try {
+        while (true) {
+            var result = await reader.read();
+
+            if (result.done) break;
+
+            buffer += decoder.decode(result.value, {
+                stream: true
+            });
+
+            // Process complete SSE events, supporting LF and CRLF.
+            var match;
+
+            while ((match = /\r?\n\r?\n/.exec(buffer)) !== null) {
+                var event = buffer.slice(0, match.index);
+                buffer = buffer.slice(match.index + match[0].length);
+
+                consume(event);
+            }
+        }
+
+        // Flush the decoder and process any remaining event.
+        buffer += decoder.decode();
+
+        if (buffer.trim() !== '') {
+            consume(buffer);
+        }
+
+    } catch (e) {
+        if (e.name !== 'AbortError') {
+            throw e;
+        }
+        throw e;
+    } finally {
+        state.abort = null;
+    }
+
+    return {
+        full: full,
+        error: err,
+        navigate: nav
+    };
+}
+
 
     async function sendMessage(forced) {
         if (state.sending) { return; }
