@@ -1920,7 +1920,7 @@ $students = $students_stmt->fetchAll();
                             <div>
                                 <h4 class="fw-bold mb-1"><i class="fas fa-edit me-2 text-primary"></i>Manage Grade</h4>
                                 <p class="text-muted small mb-0">Import an Excel grade file, then use <strong>Open</strong> to edit it in Excel with the desktop sync helper (auto-uploads on Ctrl+S), <strong>View</strong> for a read-only preview, <strong>Download</strong> for a copy, and <strong>Compute</strong> to calculate grades from the latest server copy.</p>
-                                <p class="text-muted small mb-0 mt-1"><i class="fas fa-circle-info me-1"></i><strong>Open</strong> launches Excel when the desktop sync helper is running (edits auto-save). Otherwise the in-browser editor opens and auto-saves as you type — no Save button or copying needed.</p>
+                                <p class="text-muted small mb-0 mt-1"><i class="fas fa-circle-info me-1"></i><strong>Open</strong> launches Microsoft Excel via the desktop helper (edits auto-save on Ctrl+S). If the helper is not running, a message will tell you how to start it. <strong>View</strong> is a read-only browser preview.</p>
                             </div>
                         </div>
 
@@ -1964,7 +1964,7 @@ $students = $students_stmt->fetchAll();
                                         return (int)($gf['uploader_id'] ?? 0) === $currentTeacherId;
                                     }));
                                     usort($gradeFiles, function($a, $b) { return strcmp((string)($b['uploaded_at'] ?? ''), (string)($a['uploaded_at'] ?? '')); });
-                                    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                                    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) ? $_SERVER['HTTP_X_FORWARDED_PROTO'] : 'http');
                                     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
                                     $basePath = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
                                     $baseSegments = array_values(array_filter(explode('/', trim($basePath, '/')), function($s) { return $s !== ''; }));
@@ -3520,7 +3520,7 @@ $students = $students_stmt->fetchAll();
                 var saveBtnEl = document.getElementById('gradeFileViewerSave');
                 var hintEl = document.getElementById('gradeFileViewerHint');
                 if (saveBtnEl) saveBtnEl.style.display = editable ? '' : 'none';
-                if (hintEl) hintEl.textContent = (editable ? 'Click any cell to edit, then Save (auto-computes).' : 'Read-only preview. Use Open to edit in Excel, then Compute.') + ' [editor build 2026-11-27d]';
+                if (hintEl) hintEl.textContent = (editable ? 'Click any cell to edit, then Save (auto-computes).' : 'Read-only preview. Use Open to edit in Excel, then Compute.');
                 sheetSel.innerHTML = '';
                 bodyEl.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin me-2"></i>Loading...</div>';
                 var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
