@@ -331,36 +331,52 @@
                 const insertDateBtn = broadcastModal.querySelector('#insert_date_btn');
                 const insertTimeBtn = broadcastModal.querySelector('#insert_time_btn');
 
-                // Auto-insert the selected date/time into [Date]/[Time] placeholders.
-                // Re-selecting a new date/time updates the previously inserted value in place.
-                let lastDate = '';
-                let lastTime = '';
+                // Auto-insert the selected date/time.
+                // If the message contains [Date]/[Time] placeholders, replace them.
+                // Otherwise (normal typed messages), append a "Date: ... | Time: ..." block
+                // and update that block in place when the selection changes.
+                let appendedBlock = '';
                 const applyDateTime = () => {
                     if (!textarea) return;
                     const d = datePickerInput ? datePickerInput.value : '';
                     const t = timePickerInput ? timePickerInput.value : '';
-                    if (lastDate && d && lastDate !== d) {
-                        textarea.value = textarea.value.split(lastDate).join(d);
+                    const hadPlaceholders = /\[Date\]|\[Time\]/.test(textarea.value);
+
+                    if (hadPlaceholders) {
+                        if (d) textarea.value = textarea.value.replace(/\[Date\]/g, d);
+                        if (t) textarea.value = textarea.value.replace(/\[Time\]/g, t);
+                        appendedBlock = '';
+                        return;
                     }
-                    if (lastTime && t && lastTime !== t) {
-                        textarea.value = textarea.value.split(lastTime).join(t);
+
+                    const block = [d ? 'Date: ' + d : '', t ? 'Time: ' + t : '']
+                        .filter(Boolean)
+                        .join(' | ');
+                    if (!block) return;
+
+                    if (appendedBlock && textarea.value.endsWith(appendedBlock)) {
+                        textarea.value = textarea.value.slice(0, textarea.value.length - appendedBlock.length) + block;
+                    } else {
+                        const base = textarea.value.replace(/\s+$/, '');
+                        textarea.value = base + (base ? '\n\n' : '') + block;
                     }
-                    if (d) textarea.value = textarea.value.replace(/\[Date\]/g, d);
-                    if (t) textarea.value = textarea.value.replace(/\[Time\]/g, t);
-                    lastDate = d;
-                    lastTime = t;
+                    appendedBlock = block;
                 };
 
                 broadcastModal.querySelectorAll('.admin-quick-message-btn').forEach(btn => {
                     btn.addEventListener('click', function() {
                         if (textarea) textarea.value = this.dataset.message;
-                        lastDate = '';
-                        lastTime = '';
+                        appendedBlock = '';
                         applyDateTime();
                     });
                 });
 
                 if (textarea && datePickerInput && timePickerInput && insertDateBtn && insertTimeBtn) {
+                    textarea.addEventListener('input', function () {
+                        if (appendedBlock && !textarea.value.endsWith(appendedBlock)) {
+                            appendedBlock = '';
+                        }
+                    });
                     flatpickr(datePickerInput, {
                         dateFormat: "F j, Y",
                         defaultDate: new Date(),
@@ -392,11 +408,11 @@
                     });
 
                     insertDateBtn.addEventListener('click', () => {
-                        if (datePickerInput.value) textarea.value = textarea.value.replace(/\[Date\]/g, datePickerInput.value);
+                        applyDateTime();
                     });
 
                     insertTimeBtn.addEventListener('click', () => {
-                        if (timePickerInput.value) textarea.value = textarea.value.replace(/\[Time\]/g, timePickerInput.value);
+                        applyDateTime();
                     });
                 }
 
