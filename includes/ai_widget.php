@@ -73,8 +73,8 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
 
 <style>
     #gvAiContainer {
-        width: 370px;
-        height: 480px;
+        width: 390px;
+        height: 500px;
         max-width: calc(100vw - 24px);
         max-height: calc(100vh - 110px);
         background: #ffffff;
@@ -84,6 +84,7 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
         flex-direction: column;
         overflow: hidden;
         border: 1px solid #e2e8f0;
+        position: relative;
     }
     #gvAiWidget .ai-chat-header { border-radius: 18px 18px 0 0; }
     .gv-ai-messages {
@@ -96,9 +97,20 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
         gap: 10px;
         scroll-behavior: smooth;
     }
-    .gv-ai-messages .chat-bubble { max-width: 88%; font-size: 0.9rem; line-height: 1.45; }
+    .gv-ai-messages .chat-bubble { max-width: 90%; font-size: 0.9rem; line-height: 1.5; position: relative; }
     .gv-ai-messages .chat-bubble.ai { background: #e0e7ff; color: #1e1b4b; }
     .gv-ai-messages .chat-bubble.user { background: #6366f1; color: #fff; }
+    .gv-ai-messages .chat-bubble h1, .gv-ai-messages .chat-bubble h2, .gv-ai-messages .chat-bubble h3 { font-size: 1rem; margin: 6px 0 4px; font-weight: 700; }
+    .gv-ai-messages .chat-bubble p { margin: 4px 0; }
+    .gv-ai-messages .chat-bubble ul, .gv-ai-messages .chat-bubble ol { margin: 4px 0 4px 18px; padding: 0; }
+    .gv-ai-messages .chat-bubble li { margin: 2px 0; }
+    .gv-ai-messages .chat-bubble code { background: rgba(15,23,42,0.08); border-radius: 4px; padding: 1px 4px; font-size: 0.85em; }
+    .gv-ai-messages .chat-bubble pre { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 8px 10px; overflow-x: auto; margin: 6px 0; }
+    .gv-ai-messages .chat-bubble pre code { background: transparent; color: inherit; padding: 0; }
+    .gv-ai-messages .chat-bubble table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.82rem; }
+    .gv-ai-messages .chat-bubble th, .gv-ai-messages .chat-bubble td { border: 1px solid #c7d2fe; padding: 4px 6px; text-align: left; }
+    .gv-ai-messages .chat-bubble th { background: rgba(99,102,241,0.12); }
+    .gv-ai-messages .chat-bubble a { color: #4338ca; text-decoration: underline; }
     .gv-ai-messages .chat-bubble.typing .dot {
         display: inline-block; width: 6px; height: 6px; margin: 0 1px;
         border-radius: 50%; background: #6366f1; animation: gvAiBlink 1.2s infinite;
@@ -106,6 +118,9 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
     .gv-ai-messages .chat-bubble.typing .dot:nth-child(2) { animation-delay: 0.2s; }
     .gv-ai-messages .chat-bubble.typing .dot:nth-child(3) { animation-delay: 0.4s; }
     @keyframes gvAiBlink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+    .gv-ai-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .gv-ai-act { border: 1px solid #c7d2fe; background: rgba(255,255,255,0.6); color: #4338ca; border-radius: 6px; padding: 2px 7px; font-size: 0.7rem; cursor: pointer; }
+    .gv-ai-act:hover { background: #fff; }
     .gv-ai-scroll-latest {
         position: absolute; left: 50%; transform: translateX(-50%); bottom: 96px;
         border: 1px solid #c7d2fe; background: #eef2ff; color: #4338ca;
@@ -127,23 +142,22 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
     .gv-ai-history-item .gv-ai-history-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; color: #1e293b; }
     .gv-ai-history-item .gv-ai-history-date { font-size: 0.68rem; color: #64748b; white-space: nowrap; }
     .gv-ai-history-item .gv-ai-history-del { border: 0; background: transparent; color: #ef4444; padding: 2px 4px; }
-    #gvAiContainer { position: relative; }
     @media (max-width: 480px) {
         #gvAiContainer { width: calc(100vw - 16px); height: calc(100vh - 90px); }
-        .gv-ai-messages .chat-bubble { max-width: 92%; }
+        .gv-ai-messages .chat-bubble { max-width: 94%; }
     }
 </style>
 
 <script>
 (function () {
-    if (document.getElementById('gvAiWidget') && window.__gvAiLoaded) { return; }
+    if (window.__gvAiLoaded) { return; }
     window.__gvAiLoaded = true;
 
     var widget = document.getElementById('gvAiWidget');
     if (!widget) { return; }
     var role = widget.getAttribute('data-role') || 'student';
     var csrf = widget.getAttribute('data-csrf') || '';
-    var state = { cid: 0, sending: false, currentTab: '', prevTab: '', prevPage: '' };
+    var state = { cid: 0, sending: false, currentTab: '', prevTab: '', prevPage: '', abort: null, statusChecked: false };
     var MODULES = {
         'students.php': { dashboard: 'Dashboard', grades: 'My Grades', performance: 'Academic Performance', profile: 'My Profile' },
         'teacher.php': { dashboard: 'Dashboard', students: 'My Students', settings: 'Settings', profile: 'My Profile', 'manage-grades': 'Manage Grade', 'manage-subjects': 'Manage Subjects', history: 'Notification History' },
@@ -166,13 +180,7 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
     function context() {
         var page = pageName();
         var tab = state.currentTab || activeTab();
-        return {
-            page: page,
-            tab: tab,
-            module: moduleName(page, tab),
-            prev_page: state.prevPage || '',
-            prev_tab: state.prevTab || ''
-        };
+        return { page: page, tab: tab, module: moduleName(page, tab), prev_page: state.prevPage || '', prev_tab: state.prevTab || '' };
     }
     function post(params) {
         var body = new URLSearchParams(params);
@@ -186,7 +194,7 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
     function persistContext() {
         if (!state.cid) { return; }
         var c = context();
-        post({ action: 'context', conversation_id: state.cid, page: c.page, tab: c.tab, module: c.module, prev_page: c.prev_page, prev_tab: c.prev_tab }).catch(function () {});
+        post({ action: 'context', conversation_id: state.cid, page: c.page, tab: c.tab, module: c.module }).catch(function () {});
     }
 
     function nearBottom() {
@@ -206,25 +214,81 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
         m.appendChild(div);
         return div;
     }
-    function renderAllowed(text) {
-        var allowed = { STRONG: 1, B: 1, BR: 1, UL: 1, OL: 1, LI: 1, EM: 1, I: 1, CODE: 1, PRE: 1, P: 1, SPAN: 1, DIV: 1 };
-        var doc = new DOMParser().parseFromString('<div id="gvRenderRoot">' + text + '</div>', 'text/html');
-        var root = doc.getElementById('gvRenderRoot');
-        Array.prototype.forEach.call(root.querySelectorAll('*'), function (el) {
-            if (!allowed[el.tagName]) {
-                el.replaceWith.apply(el, Array.prototype.slice.call(el.childNodes));
-            } else {
-                Array.prototype.forEach.call(Array.prototype.slice.call(el.attributes), function (a) { el.removeAttribute(a.name); });
-            }
+
+    function gvEscape(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function gvMarkdown(src) {
+        if (!src) { return ''; }
+        var text = String(src).replace(/\r\n/g, '\n');
+        var codeBlocks = [];
+        text = text.replace(/```(\w*)\n([\s\S]*?)```/g, function (m, lang, code) {
+            var i = codeBlocks.push('<pre><code>' + gvEscape(code.replace(/\n$/, '')) + '</code></pre>') - 1;
+            return '\n@@GVCODE' + i + '@@\n';
         });
-        return root.innerHTML;
+        text = gvEscape(text);
+        text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+        text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        text = text.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+        text = text.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+        text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+        var lines = text.split('\n');
+        var out = [];
+        var i = 0;
+        while (i < lines.length) {
+            var line = lines[i];
+            if (/^\s*\|.+\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+                var header = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
+                i += 2;
+                var rows = [];
+                while (i < lines.length && /^\s*\|.+\|\s*$/.test(lines[i])) {
+                    rows.push(lines[i].split('|').slice(1, -1).map(function (c) { return c.trim(); }));
+                    i++;
+                }
+                var t = '<table><thead><tr>' + header.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
+                rows.forEach(function (r) { t += '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; });
+                out.push(t + '</tbody></table>');
+                continue;
+            }
+            if (/^\s*[-*+]\s+/.test(line)) {
+                var ul = [];
+                while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) { ul.push('<li>' + lines[i].replace(/^\s*[-*+]\s+/, '') + '</li>'); i++; }
+                out.push('<ul>' + ul.join('') + '</ul>');
+                continue;
+            }
+            if (/^\s*\d+\.\s+/.test(line)) {
+                var ol = [];
+                while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) { ol.push('<li>' + lines[i].replace(/^\s*\d+\.\s+/, '') + '</li>'); i++; }
+                out.push('<ol>' + ol.join('') + '</ol>');
+                continue;
+            }
+            if (/^\s{0,3}(#{1,6})\s+(.+)$/.test(line)) {
+                var hm = line.match(/^\s{0,3}(#{1,6})\s+(.+)$/);
+                var lvl = hm[1].length;
+                out.push('<h' + lvl + '>' + hm[2] + '</h' + lvl + '>');
+                i++;
+                continue;
+            }
+            if (line.trim() === '') { i++; continue; }
+            var para = [line];
+            i++;
+            while (i < lines.length && lines[i].trim() !== '' && !/^\s*(#{1,6}\s|[-*+]\s|\d+\.\s|\|)/.test(lines[i])) {
+                para.push(lines[i]); i++;
+            }
+            out.push('<p>' + para.join('<br>') + '</p>');
+        }
+        var html = out.join('\n');
+        html = html.replace(/@@GVCODE(\d+)@@/g, function (m, n) { return codeBlocks[+n] || ''; });
+        return html;
     }
 
     function renderMessages(messages) {
         var m = $('gvAiMessages');
         m.innerHTML = '';
         messages.forEach(function (msg) {
-            appendBubble(msg.role, msg.role === 'user' ? msg.content : renderAllowed(msg.content));
+            if (msg.role === 'user') { appendBubble('user', msg.content); }
+            else { appendBubble('ai', gvMarkdown(msg.content)); }
         });
         scrollBottom(false);
     }
@@ -293,7 +357,6 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
         localStorage.removeItem('gv_ai_cid');
         $('gvAiMessages').innerHTML = '<div class="chat-bubble ai shadow-sm">Hi! I am Syntax, your GradeView assistant. Ask me how to use any feature on this page.</div>';
     }
-
     function newConversation() {
         var c = context();
         post({ action: 'new', page: c.page, tab: c.tab, module: c.module }).then(function (data) {
@@ -301,56 +364,169 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
                 state.cid = data.conversation_id;
                 localStorage.setItem('gv_ai_cid', String(state.cid));
             }
-            resetConversationKeepId();
+            $('gvAiMessages').innerHTML = '<div class="chat-bubble ai shadow-sm">New conversation started. What would you like help with?</div>';
             refreshList();
         });
     }
-    function resetConversationKeepId() {
-        $('gvAiMessages').innerHTML = '<div class="chat-bubble ai shadow-sm">New conversation started. What would you like help with?</div>';
+
+    function addActions(bubble, raw) {
+        var wrap = document.createElement('div');
+        wrap.className = 'gv-ai-actions';
+        var copy = document.createElement('button');
+        copy.className = 'gv-ai-act';
+        copy.innerHTML = '<i class="fas fa-copy"></i> Copy';
+        copy.addEventListener('click', function () {
+            var text = raw || bubble.innerText;
+            if (navigator.clipboard) { navigator.clipboard.writeText(text); }
+            copy.innerHTML = '<i class="fas fa-check"></i> Copied';
+            setTimeout(function () { copy.innerHTML = '<i class="fas fa-copy"></i> Copy'; }, 1500);
+        });
+        var regen = document.createElement('button');
+        regen.className = 'gv-ai-act';
+        regen.innerHTML = '<i class="fas fa-sync"></i> Regenerate';
+        regen.addEventListener('click', function () { regenerate(bubble); });
+        wrap.appendChild(copy);
+        wrap.appendChild(regen);
+        bubble.appendChild(wrap);
     }
 
-    function sendMessage(forced) {
+    function setStreaming(on) {
+        state.sending = on;
+        var btn = $('gvAiSendBtn');
+        btn.innerHTML = on ? '<i class="fas fa-stop"></i>' : '<i class="fas fa-paper-plane"></i>';
+        btn.title = on ? 'Stop' : 'Send';
+    }
+
+    async function streamChat(params, bubble) {
+        var ctrl = new AbortController();
+        state.abort = ctrl;
+        var res = await fetch('assistant/syntax_ai_assistant.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+            body: new URLSearchParams(params).toString(),
+            signal: ctrl.signal
+        });
+        if (!res.ok || !res.body) { throw new Error('The assistant service is unavailable.'); }
+        var reader = res.body.getReader();
+        var decoder = new TextDecoder();
+        var buf = '', full = '', err = null, nav = null;
+        function consume(chunk) {
+            var line = chunk.trim();
+            if (!line.startsWith('data:')) { return; }
+            var payload = line.slice(5).trim();
+            if (!payload) { return; }
+            var j;
+            try { j = JSON.parse(payload); } catch (e) { return; }
+            if (j.meta) {
+                if (j.meta.conversation_id) {
+                    state.cid = j.meta.conversation_id;
+                    localStorage.setItem('gv_ai_cid', String(state.cid));
+                }
+                if (j.meta.navigate) { nav = j.meta.navigate; }
+            } else if (j.delta) {
+                full += j.delta;
+                bubble.innerHTML = gvMarkdown(full);
+                if (nearBottom()) { scrollBottom(true); }
+            } else if (j.error) {
+                err = j.error;
+            }
+        }
+        while (true) {
+            var r = await reader.read();
+            if (r.done) { break; }
+            buf += decoder.decode(r.value, { stream: true });
+            var idx;
+            while ((idx = buf.indexOf('\n\n')) >= 0) {
+                consume(buf.slice(0, idx));
+                buf = buf.slice(idx + 2);
+            }
+        }
+        if (buf.trim() !== '') { consume(buf); }
+        state.abort = null;
+        return { full: full, error: err, navigate: nav };
+    }
+
+    async function sendMessage(forced) {
         if (state.sending) { return; }
         var input = $('gvAiInput');
         var q = forced || input.value.trim();
         if (!q) { return; }
-        state.sending = true;
-        $('gvAiSendBtn').disabled = true;
+        setStreaming(true);
         var wasNear = nearBottom();
         appendBubble('user', q);
         input.value = '';
         input.style.height = 'auto';
-        var typing = document.createElement('div');
-        typing.className = 'chat-bubble ai shadow-sm typing';
-        typing.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
-        $('gvAiMessages').appendChild(typing);
+        var bubble = appendBubble('ai', '');
+        bubble.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+        bubble.classList.add('typing');
         if (wasNear) { scrollBottom(true); }
 
         var c = context();
-        post({ action: 'chat', query: q, conversation_id: state.cid, page: c.page, tab: c.tab, module: c.module, prev_page: c.prev_page, prev_tab: c.prev_tab })
-            .then(function (data) {
-                if (typing.parentNode) { typing.parentNode.removeChild(typing); }
-                if (data.error) { appendBubble('ai', 'Sorry, ' + data.error); return; }
-                if (data.conversation_id) {
-                    state.cid = data.conversation_id;
-                    localStorage.setItem('gv_ai_cid', String(state.cid));
+        try {
+            var out = await streamChat({ action: 'chat', query: q, conversation_id: state.cid, page: c.page, tab: c.tab, module: c.module }, bubble);
+            bubble.classList.remove('typing');
+            if (out.error) {
+                bubble.innerHTML = gvMarkdown('**Sorry, I could not respond.** ' + out.error) + '<div class="gv-ai-actions"><button class="gv-ai-act" id="gvAiRetryBtn"><i class="fas fa-redo"></i> Retry</button></div>';
+                var retry = document.getElementById('gvAiRetryBtn');
+                if (retry) { retry.addEventListener('click', function () { bubble.remove(); sendMessage(q); }); }
+            } else if (!out.full) {
+                bubble.innerHTML = gvMarkdown('**Sorry, I received an empty response.** Please try again.');
+            } else {
+                addActions(bubble, out.full);
+                if (out.navigate) {
+                    appendBubble('ai', gvMarkdown('Opening the page for you\u2026'));
+                    setTimeout(function () { location.href = out.navigate; }, 700);
                 }
-                appendBubble('ai', renderAllowed(data.recommendation || ''));
-                if (data.navigate) {
-                    appendBubble('ai', 'Opening the page for you&hellip;');
-                    setTimeout(function () { location.href = data.navigate; }, 700);
-                }
+            }
+            refreshList();
+        } catch (e) {
+            bubble.classList.remove('typing');
+            if (e && e.name === 'AbortError') {
+                bubble.innerHTML = gvMarkdown('_Response stopped._');
+            } else {
+                bubble.innerHTML = gvMarkdown('**Connection error.** Please check your connection and try again.');
+            }
+        } finally {
+            setStreaming(false);
+            if (wasNear || nearBottom()) { scrollBottom(true); } else { $('gvAiScrollLatest').classList.remove('d-none'); }
+        }
+    }
+
+    function regenerate(bubble) {
+        if (state.sending) { return; }
+        bubble.remove();
+        var fresh = appendBubble('ai', '');
+        fresh.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+        fresh.classList.add('typing');
+        setStreaming(true);
+        var c = context();
+        streamChat({ action: 'chat', regenerate: 1, conversation_id: state.cid, page: c.page, tab: c.tab, module: c.module }, fresh)
+            .then(function (out) {
+                fresh.classList.remove('typing');
+                if (out.error) { fresh.innerHTML = gvMarkdown('**Sorry, I could not respond.** ' + out.error); }
+                else if (!out.full) { fresh.innerHTML = gvMarkdown('**Sorry, I received an empty response.**'); }
+                else { addActions(fresh, out.full); }
                 refreshList();
             })
-            .catch(function () {
-                if (typing.parentNode) { typing.parentNode.removeChild(typing); }
-                appendBubble('ai', 'I hit a connection error. Please try again.');
+            .catch(function () { fresh.classList.remove('typing'); fresh.innerHTML = gvMarkdown('**Connection error.** Please try again.'); })
+            .then(function () { setStreaming(false); scrollBottom(true); });
+    }
+
+    function checkStatus() {
+        if (state.statusChecked) { return; }
+        state.statusChecked = true;
+        fetch('assistant/syntax_ai_assistant.php?action=status', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (!d.ok) {
+                    var msg = d.reason === 'no_key'
+                        ? 'The AI service is not configured yet. Ask the administrator to set GEMINI_API_KEY on the server.'
+                        : 'The AI service is currently unavailable. You can still browse GradeView normally.';
+                    appendBubble('ai', gvMarkdown(msg));
+                    scrollBottom(true);
+                }
             })
-            .then(function () {
-                state.sending = false;
-                $('gvAiSendBtn').disabled = false;
-                if (wasNear || nearBottom()) { scrollBottom(true); } else { $('gvAiScrollLatest').classList.remove('d-none'); }
-            });
+            .catch(function () {});
     }
 
     function toggleChat(force) {
@@ -359,7 +535,7 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
         var show = (typeof force === 'boolean') ? force : (c.style.display === 'none' || c.style.display === '');
         c.style.display = show ? 'flex' : 'none';
         b.style.display = show ? 'none' : 'block';
-        if (show) { scrollBottom(false); }
+        if (show) { scrollBottom(false); checkStatus(); }
     }
 
     function bind() {
@@ -372,14 +548,14 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
         });
         $('gvAiClearBtn').addEventListener('click', function () {
             if (!confirm('Clear ALL your conversations? This cannot be undone.')) { return; }
-            post({ action: 'clear' }).then(function () {
-                resetConversation();
-                refreshList();
-            });
+            post({ action: 'clear' }).then(function () { resetConversation(); refreshList(); });
         });
-        $('gvAiSendBtn').addEventListener('click', function () { sendMessage(); });
+        $('gvAiSendBtn').addEventListener('click', function () {
+            if (state.sending && state.abort) { state.abort.abort(); return; }
+            sendMessage();
+        });
         $('gvAiInput').addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!state.sending) { sendMessage(); } }
         });
         $('gvAiInput').addEventListener('input', function () {
             this.style.height = 'auto';
@@ -419,10 +595,7 @@ $gvSuggestions = $gvSuggestions[$gvRole] ?? $gvSuggestions['student'];
     function restore() {
         state.currentTab = activeTab();
         var saved = localStorage.getItem('gv_ai_cid');
-        if (saved) {
-            loadConversation(saved);
-            return;
-        }
+        if (saved) { loadConversation(saved); return; }
         refreshList();
     }
 
