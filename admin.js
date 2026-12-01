@@ -252,6 +252,7 @@
 
                 modal.querySelector('#edit_user_id').value = button.getAttribute('data-id');
                 modal.querySelector('#edit_username').value = button.getAttribute('data-username');
+                modal.querySelector('#edit_student_id').value = button.getAttribute('data-student-id') || '';
                 modal.querySelector('#edit_first_name').value = button.getAttribute('data-firstname');
                 modal.querySelector('#edit_last_name').value = button.getAttribute('data-lastname');
                 modal.querySelector('#edit_email').value = button.getAttribute('data-email');

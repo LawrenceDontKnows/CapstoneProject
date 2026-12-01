@@ -432,6 +432,7 @@ HTML;
         'data-bs-target="#editUserModal"',
         'data-id="' . $user_id . '"',
         'data-username="' . $username . '"',
+        'data-student-id="' . htmlspecialchars($user['student_id'] ?? '') . '"',
         'data-firstname="' . htmlspecialchars($user['first_name']) . '"',
         'data-lastname="' . htmlspecialchars($user['last_name']) . '"',
         'data-email="' . htmlspecialchars($user['email']) . '"',
@@ -985,10 +986,37 @@ function getImportValue($row, $keys) {
 function resolveImportStudent($pdo, $row) {
     $base = "SELECT id, first_name, last_name FROM users WHERE role = 'student'";
 
+    // Does the users table have the dedicated student_id column yet?
+    static $hasStudentIdCol = null;
+    if ($hasStudentIdCol === null) {
+        try {
+            $hasStudentIdCol = (bool)$pdo->query("SHOW COLUMNS FROM users LIKE 'student_id'")->fetchColumn();
+        } catch (Throwable $e) {
+            $hasStudentIdCol = false;
+        }
+    }
+
     $idRaw = getImportValue($row, ['student_id', 'lrn', 'id_number', 'id_no']);
-    if ($idRaw !== null && ctype_digit($idRaw)) {
-        $st = $pdo->prepare($base . " AND id = ? LIMIT 1");
-        $st->execute([(int)$idRaw]);
+    if ($idRaw !== null && $idRaw !== '') {
+        // 1) Dedicated Student ID column (school-issued ID, e.g. 23000262400).
+        if ($hasStudentIdCol) {
+            $st = $pdo->prepare($base . " AND student_id = ? LIMIT 1");
+            $st->execute([$idRaw]);
+            $u = $st->fetch(PDO::FETCH_ASSOC);
+            if ($u) return $u;
+        }
+
+        // 2) Numeric internal database id.
+        if (ctype_digit($idRaw)) {
+            $st = $pdo->prepare($base . " AND id = ? LIMIT 1");
+            $st->execute([(int)$idRaw]);
+            $u = $st->fetch(PDO::FETCH_ASSOC);
+            if ($u) return $u;
+        }
+
+        // 3) Username may itself hold the school ID.
+        $st = $pdo->prepare($base . " AND username = ? LIMIT 1");
+        $st->execute([$idRaw]);
         $u = $st->fetch(PDO::FETCH_ASSOC);
         if ($u) return $u;
     }

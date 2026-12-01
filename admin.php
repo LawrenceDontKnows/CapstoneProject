@@ -620,6 +620,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $guardian_phone = $_POST['guardian_phone'] ?? '';
         $guardian_occupation = $_POST['guardian_occupation'] ?? '';
         $guardian_address = $_POST['guardian_address'] ?? '';
+        $student_id_input = trim($_POST['student_id'] ?? '');
 
         // Fetch old data for audit log
         $old_data_stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
@@ -633,9 +634,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $check_stmt->execute([$username, $email, $user_id]);
         if ($check_stmt->rowCount() > 0) $errors[] = "Username or Email already exists!";
 
+        $has_student_id_col = (bool)$pdo->query("SHOW COLUMNS FROM users LIKE 'student_id'")->fetchColumn();
+        if ($has_student_id_col && $student_id_input !== '') {
+            $sid_check = $pdo->prepare("SELECT id FROM users WHERE student_id = ? AND id != ?");
+            $sid_check->execute([$student_id_input, $user_id]);
+            if ($sid_check->rowCount() > 0) $errors[] = "Student ID already exists!";
+        }
+
         if (empty($errors)) {
             $sql_parts = ["username = ?", "first_name = ?", "last_name = ?", "email = ?", "role = ?", "course = ?", "year_level = ?", "phone_number = ?", "home_address = ?", "city = ?", "province = ?", "guardian_name = ?", "guardian_status = ?", "guardian_phone = ?", "guardian_occupation = ?", "guardian_address = ?"];
             $params = [$username, $first_name, $last_name, $email, $role, $course, $year_level, $phone, $home_address, $city, $province, $guardian_name, $guardian_status, $guardian_phone, $guardian_occupation, $guardian_address];
+            if ($has_student_id_col) { $sql_parts[] = "student_id = ?"; $params[] = $student_id_input; }
             if ($profile_picture_path) { $sql_parts[] = "profile_picture = ?"; $params[] = $profile_picture_path; }
             $params[] = $user_id;
             $sql = "UPDATE users SET " . implode(", ", $sql_parts) . " WHERE id = ?";
@@ -646,7 +655,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $new_data_stmt->execute([$user_id]);
             $new_data = $new_data_stmt->fetch(PDO::FETCH_ASSOC);
             $changes = [];
-            $fields_to_check = ['username', 'first_name', 'last_name', 'email', 'role', 'course', 'year_level', 'phone_number', 'home_address', 'city', 'province', 'guardian_name', 'guardian_status', 'guardian_phone', 'guardian_occupation', 'guardian_address'];
+            $fields_to_check = ['username', 'student_id', 'first_name', 'last_name', 'email', 'role', 'course', 'year_level', 'phone_number', 'home_address', 'city', 'province', 'guardian_name', 'guardian_status', 'guardian_phone', 'guardian_occupation', 'guardian_address'];
             foreach ($fields_to_check as $field) {
                 if (($old_data[$field] ?? null) != ($new_data[$field] ?? null)) {
                     $changes[] = "Changed {$field} from '{$old_data[$field]}' to '{$new_data[$field]}'.";
@@ -2408,6 +2417,10 @@ $subjects = $subjects_with_enrollments;
                         <div class="mb-3">
                             <label class="form-label">Username</label>
                             <input type="text" class="form-control" name="username" id="edit_username" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Student ID</label>
+                            <input type="text" class="form-control" name="student_id" id="edit_student_id" placeholder="e.g. 23000262400">
                         </div>
                         <div class="row">
                             <div class="col-md-6">
