@@ -1203,7 +1203,7 @@ $enrollments_stmt = $pdo->prepare("
         s.id as subject_id, s.name as subject_name, s.code as subject_code, s.description, s.teacher_id,
         s.target_course, s.target_year_level, s.status,
         t.first_name as teacher_first, t.last_name as teacher_last,
-        u.id as student_id, u.first_name, u.last_name, u.username, u.course, u.year_level
+        u.id as student_id, u.first_name, u.last_name, u.username, u.student_id as student_code, u.course, u.year_level
     FROM subjects s
     LEFT JOIN grades g ON s.id = g.subject_id
     LEFT JOIN users u ON g.student_id = u.id AND u.role = 'student' AND u.status = 'active'
@@ -1650,7 +1650,7 @@ $subjects = $subjects_with_enrollments;
                                                     <td class="align-middle"><?php echo $i++; ?></td>
                                                     <td class="align-middle"><?php echo htmlspecialchars($student['first_name'] . ' ' . $student['last_name']); ?>
                                                     </td>
-                                                    <td class="align-middle"><?php echo htmlspecialchars($student['username']); ?></td>
+                                                    <td class="align-middle"><?php echo htmlspecialchars($student['username']); ?><br><small class="text-muted">ID: <?php echo htmlspecialchars($student['student_id'] ?? 'N/A'); ?></small></td>
                                                     <td class="align-middle">
                                                         <?php if ($student['enrolled_subjects']): ?>
                                                             <span class="badge bg-success-subtle text-success border border-success-subtle">Enrolled</span>
@@ -2358,7 +2358,7 @@ $subjects = $subjects_with_enrollments;
                                                                     <tr>
                                                                         <td class="ps-3"><?php echo $i++; ?></td>
                                                                         <td class="fw-semibold"><?php echo htmlspecialchars($student['first_name'] . ' ' . $student['last_name']); ?></td>
-                                                                        <td><span class="badge bg-light text-dark border">@<?php echo htmlspecialchars($student['username']); ?></span></td>
+                                                                        <td><span class="badge bg-light text-dark border">@<?php echo htmlspecialchars($student['username']); ?></span> <small class="text-muted">ID: <?php echo htmlspecialchars($student['student_code'] ?? 'N/A'); ?></small></td>
                                                                         <td><small><?php echo htmlspecialchars($student['course'] . ' - ' . $student['year_level']); ?></small></td>
                                                                     </tr>
                                                                 <?php endforeach; ?>

@@ -509,7 +509,7 @@
 
                 // --- Left Column ---
                 modal.querySelector('#view_fullname_header').innerText = `${data.first_name} ${data.last_name}`;
-                modal.querySelector('#view_username_header').innerText = `@${data.username}`;
+                modal.querySelector('#view_username_header').innerText = `@${data.username} · ID: ${data.student_id || 'N/A'}`;
                 modal.querySelector('#view_email').innerText = data.email || 'N/A';
                 modal.querySelector('#view_role').innerText = data.role.toUpperCase();
 

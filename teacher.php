@@ -980,6 +980,7 @@ if ($active_tab === 'dashboard') {
             u.first_name,
             u.last_name,
             u.username,
+            u.student_id,
             u.course,
             u.year_level,
             g.grade
@@ -1548,7 +1549,7 @@ $students = $students_stmt->fetchAll();
                                                                     <img src="<?php echo htmlspecialchars($student['profile_picture'] ?: 'image/default.png'); ?>" class="rounded-circle me-2 avatar-sm" onerror="this.onerror=null;this.src='image/default.png';">
                                                                         <?php echo htmlspecialchars($student['first_name'] . ' ' . $student['last_name']); ?>
                                                                     </td>
-                                                                    <td><span class="badge bg-light text-dark border">@<?php echo htmlspecialchars($student['username']); ?></span></td>
+                                                                    <td><span class="badge bg-light text-dark border">@<?php echo htmlspecialchars($student['username']); ?></span> <small class="text-muted">ID: <?php echo htmlspecialchars($student['student_id'] ?? 'N/A'); ?></small></td>
                                                                     <td><small><?php echo htmlspecialchars($student['course'] . ' - ' . $student['year_level']); ?></small></td>
                                                                     <td class="text-center">
                                                                         <?php $avg = (float)($student['grade'] ?? 0); ?>
@@ -1669,11 +1670,11 @@ $students = $students_stmt->fetchAll();
                                                         <img src="<?php echo htmlspecialchars($student['profile_picture'] ?: 'image/default.png'); ?>" class="rounded-circle avatar-sm border" onerror="this.onerror=null;this.src='image/default.png';" alt="">
                                                         <div class="student-meta">
                                                             <span class="name"><?php echo htmlspecialchars($student['first_name'] . ' ' . $student['last_name']); ?></span>
-                                                            <span class="subtle"><?php echo htmlspecialchars($student['username']); ?></span>
+                                                            <span class="subtle"><?php echo htmlspecialchars($student['username']); ?> · ID: <?php echo htmlspecialchars($student['student_id'] ?? 'N/A'); ?></span>
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td class="text-muted small d-none d-xl-table-cell"><?php echo htmlspecialchars($student['username']); ?></td>
+                                                <td class="text-muted small d-none d-xl-table-cell"><?php echo htmlspecialchars($student['student_id'] ?? 'N/A'); ?></td>
                                                 <td>
                                                     <div class="enrolled-subjects" title="<?php echo htmlspecialchars($student['enrolled_subjects'] ?: 'None'); ?>">
                                                         <?php echo htmlspecialchars($student['enrolled_subjects'] ?: 'None'); ?>
@@ -2879,7 +2880,7 @@ $students = $students_stmt->fetchAll();
                             profilePic.onerror = () => { profilePic.src = 'image/default.png'; };
 
                             modal.querySelector('#view_fullname_header').innerText = `${data.first_name} ${data.last_name}`;
-                            modal.querySelector('#view_username_header').innerText = `@${data.username}`;
+                            modal.querySelector('#view_username_header').innerText = `@${data.username} · ID: ${data.student_id || 'N/A'}`;
                             modal.querySelector('#view_email').innerText = data.email || 'N/A';
                             modal.querySelector('#view_role').innerText = data.role.toUpperCase();
                             modal.querySelector('#view_course').innerText = data.course || 'N/A';

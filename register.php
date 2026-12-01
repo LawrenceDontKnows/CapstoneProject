@@ -32,6 +32,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $password = $_POST['password'];
     $confirm_password = $_POST['confirm_password'];
     $username = trim($_POST['username']); 
+    $student_id = trim($_POST['student_id'] ?? '');
     $age = (int)$_POST['age'];
     $birth_date = $_POST['birth_date']; 
     $phone = trim($_POST['phone_number']);
@@ -56,10 +57,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $errors[] = "Invalid: Birth date format is incorrect.";
     }
 
-    $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? OR username = ?");
-    $stmt->execute([$email, $username]);
+    $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? OR username = ? OR student_id = ?");
+    $stmt->execute([$email, $username, $student_id]);
     if ($stmt->fetch()) {
-        $errors[] = "Invalid: Email or Username already exists.";
+        $errors[] = "Invalid: Email, Username, or Student ID already exists.";
+    }
+    if ($student_id === '') {
+        $errors[] = "Invalid: Student ID is required.";
     }
 
     if ($age < 18 || $age > 80) {
@@ -78,16 +82,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $hashed_pw = password_hash($password, PASSWORD_DEFAULT);
             $sql = "INSERT INTO users (
                         first_name, last_name, suffix, age, birth_date, sex,
-                        phone_number, course, year_level, email, username, home_address, 
+                        phone_number, course, year_level, email, username, student_id, home_address, 
                         city, province, guardian_name, guardian_occupation, 
                         guardian_status, guardian_phone, guardian_address, password, role, profile_picture
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'student', 'image/default.png')";
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'student', 'image/default.png')";
             
             $insert = $pdo->prepare($sql);
             $insert->execute([
                 $_POST['first_name'], $_POST['last_name'], $_POST['suffix'] ?? "", 
                 $age, $birth_date, $_POST['sex'], $phone, $_POST['course'], $_POST['year_level'], 
-                $email, $username, $_POST['home_address'], $_POST['city'], $_POST['province'],
+                $email, $username, $student_id, $_POST['home_address'], $_POST['city'], $_POST['province'],
                 $_POST['guardian_name'], $_POST['guardian_occupation'], $_POST['guardian_status'],
                 $_POST['guardian_phone'], $_POST['guardian_address'], $hashed_pw
             ]);
@@ -469,7 +473,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <input type="email" class="form-control" name="confirm_email" id="val_cemail" placeholder="Re-type your email" required>
                     <div class="invalid-feedback-custom">Emails do not match</div>
                 </div>
-                <div class="col-md-12">
+                <div class="col-md-6">
+                    <label class="form-label">Student ID</label>
+                    <input type="text" class="form-control" name="student_id" id="val_sid" placeholder="e.g. 2026-001" required>
+                    <div class="invalid-feedback-custom">Student ID is required</div>
+                </div>
+                <div class="col-md-6">
                     <label class="form-label">Username</label>
                     <input type="text" class="form-control" name="username" id="val_user" placeholder="Choose a unique username" required>
                     <div class="invalid-feedback-custom">Username is required</div>

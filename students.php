@@ -198,6 +198,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_student_profil
     $guardian_occupation = trim($_POST['guardian_occupation']);
     $guardian_phone = trim($_POST['guardian_phone']);
     $guardian_address = trim($_POST['guardian_address']);
+    $student_id_input = trim($_POST['student_id'] ?? '');
     $errors = [];
 
     // Handle file upload using the new reusable function
@@ -206,16 +207,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_student_profil
     // Validation (similar to registration)
     if (!preg_match('/^09[0-9]{9}$/', $phone_number)) $errors[] = "Your phone number must be 11 digits and start with 09.";
     if (!preg_match('/^09[0-9]{9}$/', $guardian_phone)) $errors[] = "Guardian's phone number must be 11 digits and start with 09.";
+    if ($student_id_input === '') {
+        $errors[] = "Student ID is required.";
+    } else {
+        $check_sid = $pdo->prepare("SELECT id FROM users WHERE student_id = ? AND id != ?");
+        $check_sid->execute([$student_id_input, $student_id]);
+        if ($check_sid->fetch()) $errors[] = "Student ID is already in use by another account.";
+    }
 
     if (empty($errors)) {
         try {
             $sql_parts = [
-                "first_name = ?", "last_name = ?", "suffix = ?", "birth_date = ?", "age = ?", "sex = ?", "course = ?", "year_level = ?", "phone_number = ?", 
+                "student_id = ?", "first_name = ?", "last_name = ?", "suffix = ?", "birth_date = ?", "age = ?", "sex = ?", "course = ?", "year_level = ?", "phone_number = ?", 
                 "home_address = ?", "city = ?", "province = ?", 
                 "guardian_name = ?", "guardian_occupation = ?", "guardian_phone = ?", "guardian_address = ?"
             ];
             $params = [
-                $first_name, $last_name, $suffix, $birth_date, $age, $sex, $course, $year_level, $phone_number,
+                $student_id_input, $first_name, $last_name, $suffix, $birth_date, $age, $sex, $course, $year_level, $phone_number,
                 $home_address, $city, $province,
                 $guardian_name, $guardian_occupation, $guardian_phone, $guardian_address
             ];
@@ -844,6 +852,7 @@ foreach ($grades as $g) {
                                             <h5 class="text-primary fw-bold border-bottom pb-2 mb-3"><i class="fas fa-user-circle me-2"></i>Personal Information</h5>
                                             <div class="row g-3 mb-4">
                                                 <div class="col-md-4"><p class="mb-1 small text-muted">Suffix</p><strong><?php echo htmlspecialchars($student_info['suffix'] ?? 'N/A'); ?></strong></div>
+                                                <div class="col-md-4"><p class="mb-1 small text-muted">Student ID</p><strong><?php echo htmlspecialchars($student_info['student_id'] ?? 'N/A'); ?></strong></div>
                                                 <div class="col-md-4"><p class="mb-1 small text-muted">Birth Date</p><strong><?php echo !empty($student_info['birth_date']) ? htmlspecialchars(date('F j, Y', strtotime($student_info['birth_date']))) : 'N/A'; ?></strong></div>
                                                 <div class="col-md-4"><p class="mb-1 small text-muted">Age</p><strong><?php echo htmlspecialchars($student_info['age'] ?? 'N/A'); ?></strong></div>
                                                 <div class="col-md-4"><p class="mb-1 small text-muted">Sex</p><strong><?php echo htmlspecialchars($student_info['sex'] ?? 'N/A'); ?></strong></div>
@@ -903,6 +912,10 @@ foreach ($grades as $g) {
                                                     <div class="col-md-4">
                                                         <label class="form-label small">Suffix</label>
                                                         <input type="text" class="form-control" name="suffix" value="<?php echo get_value('suffix', $student_info, $form_data); ?>">
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label small">Student ID</label>
+                                                        <input type="text" class="form-control" name="student_id" value="<?php echo get_value('student_id', $student_info, $form_data); ?>" required>
                                                     </div>
                                                     <div class="col-md-4">
                                                         <label class="form-label small">Birth Date</label>

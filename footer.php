@@ -510,15 +510,25 @@ document.addEventListener('DOMContentLoaded', function () {
             function helperDown() {
                 alert('GradeView Desktop Helper is not running. Please start the desktop helper on your computer and try again.');
             }
-            try {
-                var ctrl = new AbortController();
-                var timer = setTimeout(function () { ctrl.abort(); }, 1200);
-                fetch('http://127.0.0.1:8765/ping', { mode: 'no-cors', signal: ctrl.signal })
-                    .then(function () { clearTimeout(timer); go(helperUrl); })
-                    .catch(function () { clearTimeout(timer); helperDown(); });
-            } catch (err) {
-                helperDown();
+            var pingCount = 0;
+            function pingHelper() {
+                pingCount++;
+                try {
+                    var ctrl = new AbortController();
+                    var timer = setTimeout(function () { ctrl.abort(); }, 3000);
+                    fetch('http://127.0.0.1:8765/ping', { mode: 'no-cors', signal: ctrl.signal, cache: 'no-store' })
+                        .then(function () { clearTimeout(timer); go(helperUrl); })
+                        .catch(function () {
+                            clearTimeout(timer);
+                            if (pingCount < 2) { setTimeout(pingHelper, 400); }
+                            else { helperDown(); }
+                        });
+                } catch (err) {
+                    if (pingCount < 2) { setTimeout(pingHelper, 400); }
+                    else { helperDown(); }
+                }
             }
+            pingHelper();
         });
     });
 });

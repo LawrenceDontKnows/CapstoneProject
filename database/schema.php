@@ -154,6 +154,7 @@ CREATE TABLE \`teacher_settings\` (
 CREATE TABLE \`users\` (
   \`id\` int(11) NOT NULL,
   \`username\` varchar(50) NOT NULL,
+  \`student_id\` varchar(50) DEFAULT NULL,
   \`password\` varchar(255) NOT NULL,
   \`email\` varchar(100) DEFAULT NULL,
   \`role\` enum('admin','teacher','student') NOT NULL,
@@ -233,6 +234,7 @@ ALTER TABLE \`teacher_settings\`
 ALTER TABLE \`users\`
   ADD PRIMARY KEY (\`id\`),
   ADD UNIQUE KEY \`username\` (\`username\`),
+  ADD UNIQUE KEY \`student_id\` (\`student_id\`),
   ADD UNIQUE KEY \`email\` (\`email\`),
   ADD KEY \`username_2\` (\`username\`),
   ADD KEY \`idx_email_otp\` (\`email_otp\`),
