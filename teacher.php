@@ -3754,6 +3754,11 @@ $students = $students_stmt->fetchAll();
                                 <i class="fas fa-triangle-exclamation me-1"></i>
                                 The Desktop Helper must be running before using <strong>Open</strong>. If it is not running: open the <code>desktop_helper</code> folder on your computer and run <code>gradeview_helper.py</code>. Keep the helper running while using the Excel integration.
                             </div>
+                            <div class="d-flex gap-2 mt-2">
+                                <a href="desktop_helper/gradeview_helper.py" download="gradeview_helper.py" class="btn btn-sm btn-outline-secondary" title="Download GradeView Desktop Helper (Python)"><i class="fas fa-file-code me-1"></i> Download gradeview_helper.py</a>
+                                <a href="desktop_helper/start_helper.bat" download="start_helper.bat" class="btn btn-sm btn-outline-secondary" title="Download Desktop Helper launcher (Windows batch)"><i class="fas fa-file-executable me-1"></i> Download start_helper.bat</a>
+                                <span class="form-text small d-inline-flex align-items-center"><i class="fas fa-info-circle text-muted me-1"></i> Save both files in the same folder, then double-click <code>start_helper.bat</code>.</span>
+                            </div>
                         </div>
                     </div>
 
