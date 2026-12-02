@@ -183,11 +183,29 @@ if ($action === 'upload') {
     if (!@rename($tmpOut, $dest)) { @unlink($tmpOut); gv_fail('Could not replace file.', 500); }
     @chmod($dest, 0664);
 
+    // Auto-recompute: sync the edited workbook into the database and the
+    // companion CSV so the browser View always reflects the latest grades.
+    $recompute = null;
+    try {
+        $subjectId = (int)($entry['subject_id'] ?? 0);
+        if ($subjectId > 0) {
+            include __DIR__ . '/includes/functions.php';
+            $res = importComputeGrades($pdo, $dest, $entry['original_name'] ?? $stored, $subjectId, $teacherId);
+            $recompute = $res;
+            if (!empty($res['error'])) {
+                error_log("sync_api auto-recompute error: " . $res['error']);
+            }
+        }
+    } catch (Throwable $e) {
+        error_log("sync_api auto-recompute exception: " . $e->getMessage());
+    }
+
     gv_json([
         'ok'      => true,
         'stored'  => $stored,
         'size'    => filesize($dest),
         'sha1'    => sha1_file($dest),
+        'recompute' => $recompute,
     ]);
 }
 

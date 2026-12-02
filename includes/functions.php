@@ -1354,9 +1354,82 @@ function importComputeGrades($pdo, $filePath, $originalName, $subjectId, $teache
     } catch (Throwable $e) {
         $pdo->rollBack();
         $result['error'] = 'Could not save grades: ' . $e->getMessage();
+        return $result;
+    }
+
+    // Persist computed grades back to a companion CSV on disk so the browser
+    // View (and Excel sync consumers) always reflect the latest computation.
+    try {
+        writeComputedGradesCsv($pdo, $filePath, $subjectId, $teacherId);
+    } catch (Throwable $e) {
+        error_log("writeComputedGradesCsv post-commit error: " . $e->getMessage());
     }
 
     return $result;
+}
+
+/**
+ * Write computed grades back to a companion CSV file alongside the stored XLSX.
+ * This keeps the on-disk workbook in sync with the database so the browser View
+ * (and any downstream consumer) always sees the latest computed grades.
+ *
+ * The CSV is named <basename>_computed.csv next to the source file, e.g.
+ *   grades.xlsx -> grades_computed.csv
+ *
+ * Returns the CSV path on success, or null on failure (non-fatal).
+ */
+function writeComputedGradesCsv($pdo, $xlsxPath, $subjectId, $teacherId) {
+    $dir = dirname($xlsxPath);
+    $base = pathinfo($xlsxPath, PATHINFO_FILENAME);
+    $csvPath = $dir . '/' . $base . '_computed.csv';
+
+    try {
+        $stmt = $pdo->prepare("
+            SELECT u.id as student_id, u.student_id as school_id, u.first_name, u.last_name,
+                   g.prelim, g.midterm, g.prefinal, g.final, g.grade, g.remarks,
+                   g.prelim_quiz, g.prelim_cs, g.prelim_attendance, g.prelim_laboratory, g.prelim_online, g.prelim_exam,
+                   g.midterm_quiz, g.midterm_cs, g.midterm_attendance, g.midterm_laboratory, g.midterm_online, g.midterm_exam,
+                   g.prefinal_quiz, g.prefinal_cs, g.prefinal_attendance, g.prefinal_laboratory, g.prefinal_online, g.prefinal_exam,
+                   g.final_quiz, g.final_cs, g.final_attendance, g.final_laboratory, g.final_online, g.final_exam
+            FROM grades g
+            JOIN users u ON u.id = g.student_id
+            WHERE g.subject_id = ? AND g.teacher_id = ? AND u.role = 'student' AND u.status = 'active'
+            ORDER BY u.last_name, u.first_name
+        ");
+        $stmt->execute([$subjectId, $teacherId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log("writeComputedGradesCsv query error: " . $e->getMessage());
+        return null;
+    }
+
+    if (empty($rows)) return null;
+
+    $headers = [
+        'Student ID','School ID','First Name','Last Name',
+        'Prelim','Midterm','Prefinal','Final','Grade','Remarks',
+        'Prelim Quiz','Prelim CS','Prelim Attendance','Prelim Laboratory','Prelim Online','Prelim Exam',
+        'Midterm Quiz','Midterm CS','Midterm Attendance','Midterm Laboratory','Midterm Online','Midterm Exam',
+        'Prefinal Quiz','Prefinal CS','Prefinal Attendance','Prefinal Laboratory','Prefinal Online','Prefinal Exam',
+        'Final Quiz','Final CS','Final Attendance','Final Laboratory','Final Online','Final Exam',
+    ];
+
+    $fp = @fopen($csvPath, 'w');
+    if (!$fp) return null;
+    fputcsv($fp, $headers);
+    foreach ($rows as $r) {
+        fputcsv($fp, [
+            $r['student_id'], $r['school_id'] ?? '', $r['first_name'], $r['last_name'],
+            $r['prelim'], $r['midterm'], $r['prefinal'], $r['final'], $r['grade'], $r['remarks'],
+            $r['prelim_quiz'], $r['prelim_cs'], $r['prelim_attendance'], $r['prelim_laboratory'], $r['prelim_online'], $r['prelim_exam'],
+            $r['midterm_quiz'], $r['midterm_cs'], $r['midterm_attendance'], $r['midterm_laboratory'], $r['midterm_online'], $r['midterm_exam'],
+            $r['prefinal_quiz'], $r['prefinal_cs'], $r['prefinal_attendance'], $r['prefinal_laboratory'], $r['prefinal_online'], $r['prefinal_exam'],
+            $r['final_quiz'], $r['final_cs'], $r['final_attendance'], $r['final_laboratory'], $r['final_online'], $r['final_exam'],
+        ]);
+    }
+    fclose($fp);
+    @chmod($csvPath, 0664);
+    return $csvPath;
 }
 
 /**

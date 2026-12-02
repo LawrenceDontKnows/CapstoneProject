@@ -3526,12 +3526,30 @@ $students = $students_stmt->fetchAll();
                 modal.show();
                 resetGeometry();
                 try {
-                    // Cache-bust so edits saved in Excel (same filename) are always reflected.
-                    var resp = await fetch('uploads/grade_imports/' + encodeURIComponent(stored) + '?t=' + Date.now(), { cache: 'no-store' });
-                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                    var buf = await resp.arrayBuffer();
+                    // Prefer the computed-grades CSV companion (fresh from DB after import/compute),
+                    // falling back to the raw XLSX workbook. Both are parsed by SheetJS.
+                    var csvName = stored.replace(/\.(xlsx|xls|xlsm|csv|tsv|txt)$/i, '_computed.csv');
+                    var csvUrl = 'uploads/grade_imports/' + encodeURIComponent(csvName) + '?t=' + Date.now();
+                    var xlsxUrl = 'uploads/grade_imports/' + encodeURIComponent(stored) + '?t=' + Date.now();
+
+                    var resp = await fetch(csvUrl, { cache: 'no-store' });
+                    var isCsv = false;
+                    if (!resp.ok) {
+                        resp = await fetch(xlsxUrl, { cache: 'no-store' });
+                        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    } else {
+                        isCsv = true;
+                    }
+
                     if (typeof XLSX === 'undefined') throw new Error('Spreadsheet reader not available.');
-                    var wb = XLSX.read(buf, { type: 'array' });
+                    var wb;
+                    if (isCsv) {
+                        var text = await resp.text();
+                        wb = XLSX.read(text, { type: 'string' });
+                    } else {
+                        var buf = await resp.arrayBuffer();
+                        wb = XLSX.read(buf, { type: 'array' });
+                    }
                     state.workbook = wb;
                     sheetSel.innerHTML = wb.SheetNames.map(function (n) { return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('');
                     if (wb.SheetNames.length) { renderSheet(pickBestSheet(wb) || wb.SheetNames[0]); }
