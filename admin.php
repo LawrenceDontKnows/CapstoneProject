@@ -474,6 +474,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Ensure setting_value column can hold large base64 data URIs
             try { $pdo->exec("ALTER TABLE settings MODIFY setting_value LONGTEXT"); } catch (Throwable $e) {}
             $allowed_types = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+            $allowed_exts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+            $max_size = 5 * 1024 * 1024;
+
+            $file_type = mime_content_type($_FILES['register_bg_image']['tmp_name']);
+            if ($file_type === false) { $file_type = 'image/' . $file_ext; }
             $file_ext = strtolower(pathinfo($_FILES["register_bg_image"]["name"], PATHINFO_EXTENSION));
 
             if (!in_array($file_type, $allowed_types) || !in_array($file_ext, $allowed_exts)) {
