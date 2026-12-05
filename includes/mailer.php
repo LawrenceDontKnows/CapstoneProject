@@ -60,10 +60,18 @@ function sendViaGmailApi($to, $subject, $body) {
     $tokenError = curl_error($ch);
     curl_close($ch);
 
-    if ($tokenResponse === false || $tokenCode !== 200) {
-        error_log('Gmail token error: HTTP ' . $tokenCode . ' ' . $tokenError);
-        return false;
+if ($tokenResponse === false || $tokenCode !== 200) {
+    $tokenData = json_decode($tokenResponse, true);
+    if (is_array($tokenData) && (isset($tokenData['error']) || isset($tokenData['error_description']))) {
+        $errCode = $tokenData['error'] ?? 'unknown';
+        $errDesc = $tokenData['error_description'] ?? '';
+        error_log('Gmail token error: HTTP ' . $tokenCode . '; error=' . $errCode . '; description=' . $errDesc);
+    } else {
+        $safeBody = is_string($tokenResponse) ? substr($tokenResponse, 0, 200) : '';
+        error_log('Gmail token error: HTTP ' . $tokenCode . '; response=' . $safeBody);
     }
+    return false;
+}
 
     $tokenData = json_decode($tokenResponse, true);
     $accessToken = $tokenData['access_token'] ?? '';
