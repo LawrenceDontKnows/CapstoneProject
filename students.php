@@ -301,12 +301,17 @@ $grades = $grades_stmt->fetchAll();
 // Calculate statistics
 $total_grades = count($grades);
 $average_grade = 0;
+$grade_sum = 0;
+$grade_count = 0;
 if ($total_grades > 0) {
-    $sum = 0;
     foreach ($grades as $grade) {
-        $sum += $grade['grade'];
+        $g = (float)($grade['grade'] ?? 0);
+        if ($g > 0) {
+            $grade_sum += $g;
+            $grade_count++;
+        }
     }
-    $average_grade = $sum / $total_grades;
+    $average_grade = $grade_count > 0 ? $grade_sum / $grade_count : 0;
 }
 
 // Calculate periodic averages
@@ -1844,13 +1849,16 @@ foreach ($grades as $g) {
             function rebuildStats(rows) {
                 const visible = rows;
                 const total = visible.length;
-                let sum = 0, excellent = 0;
+                let sum = 0, count = 0, excellent = 0;
                 visible.forEach((g) => {
                     const gp = parseFloat(g.grade) || 0;
-                    sum += gp;
-                    if (computeGradePointJS(gp) === '1.00') excellent++;
+                    if (gp > 0) {
+                        sum += gp;
+                        count++;
+                        if (computeGradePointJS(gp) === '1.00') excellent++;
+                    }
                 });
-                const avg = total > 0 ? sum / total : 0;
+                const avg = count > 0 ? sum / count : 0;
 
                 const totalEl = document.getElementById('statTotalSubjects');
                 const avgEl = document.getElementById('statOverallAverage');
