@@ -334,7 +334,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <label class="form-label">Course</label>
                     <select class="form-select" name="course" id="val_course">
                         <option value="">-- Choose Course --</option>
-                        <option>BSCS</option><option>BSIT</option><option>BSHM</option><option>BSBA</option><option>BSA</option>
+                        <option>BS Criminology</option><option>BS Tourism Management</option><option>BS Hospitality Management</option><option>BS Information Technology</option><option>BS Computer Science</option><option>BS Accountancy</option><option>BS Business Administration</option></option>
                     </select>
                     <div class="invalid-feedback-custom">Course is required.</div>
                 </div>

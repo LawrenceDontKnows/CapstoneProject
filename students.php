@@ -940,7 +940,7 @@ foreach ($grades as $g) {
                                                         <label class="form-label small">Course</label>
                                                         <select class="form-select" name="course" required>
                                                             <option value="">-- Choose Course --</option>
-                                                            <?php $courses = ['BSCS', 'BSIT', 'BSHM', 'BSBA', 'BSA']; ?>
+                                                            <?php $courses = ['BS Criminology', 'BS Tourism Management', 'BS Hospitality Management', 'BS Information Technology', 'BS Computer Science', 'BS Accountancy', 'BS Business Administration']; ?>
                                                             <?php foreach ($courses as $c): ?>
                                                                 <option value="<?php echo $c; ?>" <?php echo (get_value('course', $student_info, $form_data) == $c) ? 'selected' : ''; ?>><?php echo $c; ?></option>
                                                             <?php endforeach; ?>
