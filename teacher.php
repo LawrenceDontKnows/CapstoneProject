@@ -683,6 +683,7 @@ if (isset($_GET['ajax_performance'])) {
         $datasets[] = [
             'label' => htmlspecialchars($g['subject_name']),
             'data' => [(float)($g['prelim']??0), (float)($g['midterm']??0), (float)($g['prefinal']??0), (float)($g['final']??0)],
+            'grade' => (float)($g['grade'] ?? 0),
             'borderColor' => "hsl($hue, 70%, 45%)",
             'tension' => 0.4
         ];
@@ -3389,17 +3390,19 @@ $gradeFiles = array_values(array_filter($gradeFiles, function($gf) use ($current
                     const visibleDatasets = this.lineChart.data.datasets.filter((_, i) => this.lineChart.isDatasetVisible(i));
                     const periodData = { prelim: [], midterm: [], prefinal: [], final: [] };
                     let overallAverageSum = 0;
+                    let gradeCount = 0;
                     visibleDatasets.forEach(ds => {
-                        const subjectGrades = ds.data.filter(grade => grade > 0);
-                        if (subjectGrades.length > 0) {
-                            overallAverageSum += subjectGrades.reduce((a, b) => a + b, 0) / subjectGrades.length;
+                        const g = parseFloat(ds.grade) || 0;
+                        if (g > 0) {
+                            overallAverageSum += g;
+                            gradeCount++;
                             if (ds.data[0] > 0) periodData.prelim.push(ds.data[0]);
                             if (ds.data[1] > 0) periodData.midterm.push(ds.data[1]);
                             if (ds.data[2] > 0) periodData.prefinal.push(ds.data[2]);
                             if (ds.data[3] > 0) periodData.final.push(ds.data[3]);
                         }
                     });
-                    const overallAvg = visibleDatasets.length > 0 ? overallAverageSum / visibleDatasets.length : 0;
+                    const overallAvg = gradeCount > 0 ? overallAverageSum / gradeCount : 0;
                     this.elements.avg.innerText = overallAvg.toFixed(1);
                     this.elements.letter.innerText = Utils.calculateGradePoint(overallAvg);
                     Object.entries(periodData).forEach(([period, grades]) => {
