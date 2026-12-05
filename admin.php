@@ -408,6 +408,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Handle slideshow image uploads
         $target_dir = "image/";
         if (!is_dir($target_dir)) mkdir($target_dir, 0777, true);
+        $saved_files = [];
         for ($i = 1; $i <= 3; $i++) {
             $file_key = "slideshow_image_$i";
             if (isset($_FILES[$file_key]) && $_FILES[$file_key]['error'] === UPLOAD_ERR_OK) {
@@ -431,6 +432,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (move_uploaded_file($_FILES[$file_key]["tmp_name"], $target_file)) {
                         $stmt = $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
                         $stmt->execute(["login_slideshow_image_$i", $target_file, $target_file]);
+                        $saved_files[] = basename($target_file);
                     } else {
                         $_SESSION['message'] = "Error: Could not move uploaded slideshow image $i.";
                         $_SESSION['message_type'] = "danger";
@@ -439,7 +441,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         }
-        $_SESSION['message'] = "Slideshow settings updated successfully!";
+        $msg = "Slideshow settings updated successfully!";
+        if (!empty($saved_files)) {
+            $msg .= " Saved files: " . implode(', ', $saved_files) . ".";
+        }
+        $_SESSION['message'] = $msg;
         $_SESSION['message_type'] = "success";
         redirect("admin.php?tab=settings");
     }
@@ -456,6 +462,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Handle registration background image upload
+        $saved_reg_bg = '';
         if (isset($_FILES['register_bg_image']) && $_FILES['register_bg_image']['error'] === UPLOAD_ERR_OK) {
             $target_dir = "image/";
             if (!is_dir($target_dir)) mkdir($target_dir, 0777, true);
@@ -480,6 +487,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (move_uploaded_file($_FILES["register_bg_image"]["tmp_name"], $target_file)) {
                     $stmt = $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
                     $stmt->execute(['register_bg_image', $target_file, $target_file]);
+                    $saved_reg_bg = basename($target_file);
                 } else {
                     $_SESSION['message'] = "Error: Could not move uploaded registration background image.";
                     $_SESSION['message_type'] = "danger";
@@ -487,7 +495,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         }
-        $_SESSION['message'] = "Registration background settings updated successfully!";
+        $msg = "Registration background settings updated successfully!";
+        if ($saved_reg_bg !== '') {
+            $msg .= " Saved file: " . $saved_reg_bg . ".";
+        }
+        $_SESSION['message'] = $msg;
         $_SESSION['message_type'] = "success";
         redirect("admin.php?tab=settings");
     }
