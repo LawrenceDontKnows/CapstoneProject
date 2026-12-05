@@ -208,7 +208,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
     exit;
 }
 
-// Handle Grade File Delete
+// Handle Grade File Archive (move to archive instead of delete)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'archive_grade_file') {
+    if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], (string)$_POST['csrf_token'])) {
+        $_SESSION['message'] = "Invalid form submission. Please try again.";
+        $_SESSION['message_type'] = "danger";
+    } else {
+        $stored = basename((string)($_POST['stored'] ?? ''));
+        $dir = __DIR__ . '/uploads/grade_imports';
+        $manifestFile = $dir . '/manifest.json';
+        $manifest = is_file($manifestFile) ? (json_decode(@file_get_contents($manifestFile), true) ?: []) : [];
+        if (!is_array($manifest)) { $manifest = []; }
+        $found = false;
+        foreach ($manifest as $k => $m) {
+            if (($m['stored'] ?? '') === $stored && $stored !== '') {
+                if ((int)($m['uploader_id'] ?? 0) !== $teacher_id) { break; }
+                $manifest[$k]['status'] = 'archived';
+                $manifest[$k]['archived_at'] = date('Y-m-d H:i:s');
+                $found = true; break;
+            }
+        }
+        if ($found) {
+            @file_put_contents($manifestFile, json_encode(array_values($manifest), JSON_PRETTY_PRINT), LOCK_EX);
+            $_SESSION['message'] = "File archived. You can restore it from the Archive tab.";
+            $_SESSION['message_type'] = "success";
+        } else {
+            $_SESSION['message'] = "File not found.";
+            $_SESSION['message_type'] = "warning";
+        }
+    }
+    header("Location: teacher.php?tab=manage-grades");
+    exit;
+}
+
+// Handle Grade File Restore (from archive)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'restore_grade_file') {
+    if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], (string)$_POST['csrf_token'])) {
+        $_SESSION['message'] = "Invalid form submission. Please try again.";
+        $_SESSION['message_type'] = "danger";
+    } else {
+        $stored = basename((string)($_POST['stored'] ?? ''));
+        $dir = __DIR__ . '/uploads/grade_imports';
+        $manifestFile = $dir . '/manifest.json';
+        $manifest = is_file($manifestFile) ? (json_decode(@file_get_contents($manifestFile), true) ?: []) : [];
+        if (!is_array($manifest)) { $manifest = []; }
+        $found = false;
+        foreach ($manifest as $k => $m) {
+            if (($m['stored'] ?? '') === $stored && $stored !== '') {
+                if ((int)($m['uploader_id'] ?? 0) !== $teacher_id) { break; }
+                unset($manifest[$k]['status']);
+                unset($manifest[$k]['archived_at']);
+                $found = true; break;
+            }
+        }
+        if ($found) {
+            @file_put_contents($manifestFile, json_encode(array_values($manifest), JSON_PRETTY_PRINT), LOCK_EX);
+            $_SESSION['message'] = "File restored.";
+            $_SESSION['message_type'] = "success";
+        } else {
+            $_SESSION['message'] = "File not found.";
+            $_SESSION['message_type'] = "warning";
+        }
+    }
+    header("Location: teacher.php?tab=archive");
+    exit;
+}
+
+// Handle Grade File Delete (permanent, from archive tab)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_grade_file') {
     if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], (string)$_POST['csrf_token'])) {
         $_SESSION['message'] = "Invalid form submission. Please try again.";
@@ -230,14 +296,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
             @file_put_contents($manifestFile, json_encode(array_values($manifest), JSON_PRETTY_PRINT), LOCK_EX);
             $path = $dir . '/' . $stored;
             if (is_file($path)) { @unlink($path); }
-            $_SESSION['message'] = "File removed.";
+            // Also remove companion CSV if it exists
+            $csvPath = $dir . '/' . pathinfo($stored, PATHINFO_FILENAME) . '_computed.csv';
+            if (is_file($csvPath)) { @unlink($csvPath); }
+            $_SESSION['message'] = "File permanently deleted.";
             $_SESSION['message_type'] = "success";
         } else {
             $_SESSION['message'] = "File not found.";
             $_SESSION['message_type'] = "warning";
         }
     }
-    header("Location: teacher.php?tab=manage-grades");
+    header("Location: teacher.php?tab=archive");
     exit;
 }
 
@@ -1404,6 +1473,11 @@ $students = $students_stmt->fetchAll();
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link <?php echo $active_tab === 'archive' ? 'active' : ''; ?>" href="teacher.php?tab=archive">
+                            <i class="fas fa-archive me-2"></i>Archive
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link <?php echo $active_tab === 'manage-subjects' ? 'active' : ''; ?>" href="teacher.php?tab=manage-subjects">
                             <i class="fas fa-book me-2"></i>Manage Subjects
                         </a>
@@ -1959,9 +2033,9 @@ $students = $students_stmt->fetchAll();
                                     if (!is_array($gradeFiles)) { $gradeFiles = []; }
                                     // Isolate imports: only show files uploaded by this teacher.
                                     $currentTeacherId = (int)($_SESSION['user_id'] ?? 0);
-                                    $gradeFiles = array_values(array_filter($gradeFiles, function($gf) use ($currentTeacherId) {
-                                        return (int)($gf['uploader_id'] ?? 0) === $currentTeacherId;
-                                    }));
+$gradeFiles = array_values(array_filter($gradeFiles, function($gf) use ($currentTeacherId) {
+    return (int)($gf['uploader_id'] ?? 0) === $currentTeacherId && ($gf['status'] ?? 'active') !== 'archived';
+}));
                                     usort($gradeFiles, function($a, $b) { return strcmp((string)($b['uploaded_at'] ?? ''), (string)($a['uploaded_at'] ?? '')); });
                                     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) ? $_SERVER['HTTP_X_FORWARDED_PROTO'] : 'http');
                                     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -2035,11 +2109,74 @@ $students = $students_stmt->fetchAll();
                                                                 <button type="submit" class="btn btn-sm btn-outline-warning" title="Recompute grades from the stored file (refresh after editing or changing weights)"><i class="fas fa-calculator me-1"></i>Compute</button>
                                                             </form>
                                                             <?php endif; ?>
-                                                            <form method="POST" class="d-inline m-0" onsubmit="return confirm('Remove this imported file?');">
+<form method="POST" class="d-inline m-0" onsubmit="return confirm('Archive this imported file? You can restore it from the Archive tab.');">
+    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+    <input type="hidden" name="action" value="archive_grade_file">
+    <input type="hidden" name="stored" value="<?php echo htmlspecialchars($gf['stored'] ?? ''); ?>">
+    <button type="submit" class="btn btn-sm btn-outline-danger" title="Archive"><i class="fas fa-archive"></i></button>
+</form>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Archive Tab -->
+                    <div class="tab-pane fade <?php echo $active_tab === 'archive' ? 'show active' : ''; ?>" id="archive">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-archive me-1"></i>Archived Grade Files</span>
+                                <?php
+                                    $archiveFiles = is_file($gradeManifestFile) ? (json_decode(@file_get_contents($gradeManifestFile), true) ?: []) : [];
+                                    if (!is_array($archiveFiles)) { $archiveFiles = []; }
+                                    $archiveFiles = array_values(array_filter($archiveFiles, function($gf) use ($currentTeacherId) {
+                                        return (int)($gf['uploader_id'] ?? 0) === $currentTeacherId && ($gf['status'] ?? 'active') === 'archived';
+                                    }));
+                                    usort($archiveFiles, function($a, $b) { return strcmp((string)($b['archived_at'] ?? ''), (string)($a['archived_at'] ?? '')); });
+                                ?>
+                                <span class="badge bg-secondary"><?php echo count($archiveFiles); ?></span>
+                            </div>
+                            <div class="card-body p-0">
+                                <?php if (empty($archiveFiles)): ?>
+                                    <div class="text-center text-muted py-5">
+                                        <i class="fas fa-archive fa-2x mb-3 opacity-50"></i>
+                                        <h6 class="fw-semibold mb-1">No archived files</h6>
+                                        <p class="small mb-0">Archived grade files will appear here.</p>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0" style="font-size: 0.95rem;">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th class="ps-4">File Name</th>
+                                                    <th>Subject</th>
+                                                    <th>Archived Date</th>
+                                                    <th class="text-end pe-4">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <?php foreach ($archiveFiles as $gf): ?>
+                                                    <tr>
+                                                        <td class="ps-4 fw-semibold"><?php echo htmlspecialchars($gf['original_name'] ?? $gf['stored'] ?? 'file'); ?></td>
+                                                        <td><?php echo htmlspecialchars((($gf['subject_name'] ?? '') !== '') ? $gf['subject_name'] : '—'); ?></td>
+                                                        <td><small class="text-muted"><?php echo htmlspecialchars($gf['archived_at'] ?? $gf['uploaded_at'] ?? ''); ?></small></td>
+                                                        <td class="text-end pe-4">
+                                                            <form method="POST" class="d-inline m-0">
+                                                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                                                                <input type="hidden" name="action" value="restore_grade_file">
+                                                                <input type="hidden" name="stored" value="<?php echo htmlspecialchars($gf['stored'] ?? ''); ?>">
+                                                                <button type="submit" class="btn btn-sm btn-outline-success" title="Restore"><i class="fas fa-undo me-1"></i>Restore</button>
+                                                            </form>
+                                                            <form method="POST" class="d-inline m-0" onsubmit="return confirm('Permanently delete this file? This cannot be undone.');">
                                                                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
                                                                 <input type="hidden" name="action" value="delete_grade_file">
                                                                 <input type="hidden" name="stored" value="<?php echo htmlspecialchars($gf['stored'] ?? ''); ?>">
-                                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove"><i class="fas fa-trash"></i></button>
+                                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Permanently"><i class="fas fa-trash"></i></button>
                                                             </form>
                                                         </td>
                                                     </tr>
