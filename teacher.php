@@ -654,7 +654,7 @@ if (isset($_GET['ajax_performance'])) {
     $period_counts = ['prelim' => 0, 'midterm' => 0, 'prefinal' => 0, 'final' => 0];
     $datasets = [];
     $avg_sum = 0;
-
+    $grade_count = 0;
     // New: Per-period distribution
     $periods = ['prelim', 'midterm', 'prefinal', 'final'];
     $period_distributions = [];
@@ -664,7 +664,11 @@ if (isset($_GET['ajax_performance'])) {
     }
 
     foreach ($grades as $g) {
-        $avg_sum += $g['grade'];
+        $gr = (float)($g['grade'] ?? 0);
+        if ($gr > 0) {
+            $avg_sum += $gr;
+            $grade_count++;
+        }
         foreach(['prelim', 'midterm', 'prefinal', 'final'] as $p) {
             if (isset($g[$p]) && $g[$p] > 0) {
                 $period_sums[$p] += $g[$p];
@@ -683,7 +687,7 @@ if (isset($_GET['ajax_performance'])) {
             'tension' => 0.4
         ];
     }
-    $overall_avg = count($grades) > 0 ? $avg_sum / count($grades) : 0;
+    $overall_avg = $grade_count > 0 ? $avg_sum / $grade_count : 0;
 
     echo json_encode([
         'average' => number_format($overall_avg, 1),
