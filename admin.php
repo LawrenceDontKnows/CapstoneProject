@@ -430,8 +430,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $target_file = $target_dir . "login_slideshow_" . $i . "." . $file_ext;
                     if (move_uploaded_file($_FILES[$file_key]["tmp_name"], $target_file)) {
+                        // Store as base64 data URI so images survive redeployments
+                        $fileData = file_get_contents($target_file);
+                        $dataUri = 'data:' . $file_type . ';base64,' . base64_encode($fileData);
                         $stmt = $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-                        $stmt->execute(["login_slideshow_image_$i", $target_file, $target_file]);
+                        $stmt->execute(["login_slideshow_image_$i", $dataUri, $dataUri]);
                         $saved_files[] = basename($target_file);
                     } else {
                         $_SESSION['message'] = "Error: Could not move uploaded slideshow image $i.";
@@ -485,8 +488,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $target_file = $target_dir . "register_bg." . $file_ext;
                 if (move_uploaded_file($_FILES["register_bg_image"]["tmp_name"], $target_file)) {
+                    $fileData = file_get_contents($target_file);
+                    $dataUri = 'data:' . $file_type . ';base64,' . base64_encode($fileData);
                     $stmt = $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-                    $stmt->execute(['register_bg_image', $target_file, $target_file]);
+                    $stmt->execute(['register_bg_image', $dataUri, $dataUri]);
                     $saved_reg_bg = basename($target_file);
                 } else {
                     $_SESSION['message'] = "Error: Could not move uploaded registration background image.";
