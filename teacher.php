@@ -646,8 +646,8 @@ if (isset($_GET['ajax_performance'])) {
         echo json_encode(['status' => 'error', 'message' => 'Authorization denied.']);
         exit;
     }
-    $stmt = $pdo->prepare("SELECT g.*, s.name as subject_name FROM grades g JOIN subjects s ON g.subject_id = s.id WHERE g.student_id = ?");
-    $stmt->execute([$student_id]);
+    $stmt = $pdo->prepare("SELECT g.*, s.name as subject_name FROM grades g JOIN subjects s ON g.subject_id = s.id WHERE g.student_id = ? AND g.teacher_id = ?");
+    $stmt->execute([$student_id, $teacher_id]);
     $grades = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     $period_sums = ['prelim' => 0, 'midterm' => 0, 'prefinal' => 0, 'final' => 0];
