@@ -406,8 +406,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Handle slideshow image uploads
-        $target_dir = "image/";
-        if (!is_dir($target_dir)) mkdir($target_dir, 0777, true);
+            // Ensure setting_value column can hold large base64 data URIs
+            try { $pdo->exec("ALTER TABLE settings MODIFY setting_value LONGTEXT"); } catch (Throwable $e) {}
+            $target_dir = "image/";
         $saved_files = [];
         for ($i = 1; $i <= 3; $i++) {
             $file_key = "slideshow_image_$i";
@@ -470,11 +471,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $target_dir = "image/";
             if (!is_dir($target_dir)) mkdir($target_dir, 0777, true);
 
+            // Ensure setting_value column can hold large base64 data URIs
+            try { $pdo->exec("ALTER TABLE settings MODIFY setting_value LONGTEXT"); } catch (Throwable $e) {}
             $allowed_types = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-            $allowed_exts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-            $max_size = 5 * 1024 * 1024;
-
-            $file_type = mime_content_type($_FILES['register_bg_image']['tmp_name']);
             $file_ext = strtolower(pathinfo($_FILES["register_bg_image"]["name"], PATHINFO_EXTENSION));
 
             if (!in_array($file_type, $allowed_types) || !in_array($file_ext, $allowed_exts)) {
