@@ -212,8 +212,8 @@ foreach ($dbCandidates as $candidate) {
         $lastErr = $e;
     }
 }
+$GLOBALS['pdo'] = $pdo;
 if ($pdo === null) {
-    $msg = $lastErr ? $lastErr->getMessage() : 'unknown error';
     if (APP_ENV === 'development') {
         die("Connection failed: " . $msg);
     } else {
