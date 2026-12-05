@@ -38,48 +38,63 @@ function sendViaGmailApi($to, $subject, $body) {
     $sender = getenv('GMAIL_SENDER_EMAIL');
 
     // Request a fresh access token.
-    $ch = curl_init('https://oauth2.googleapis.com/token');
 
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => http_build_query([
-            'client_id' => $clientId,
-            'client_secret' => $clientSecret,
-            'refresh_token' => $refreshToken,
-            'grant_type' => 'refresh_token'
-        ]),
-        CURLOPT_HTTPHEADER => [
-            'Content-Type: application/x-www-form-urlencoded'
-        ],
-        CURLOPT_TIMEOUT => 20
-    ]);
+$ch = curl_init('https://oauth2.googleapis.com/token');
 
-    $tokenResponse = curl_exec($ch);
-    $tokenCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $tokenError = curl_error($ch);
-    curl_close($ch);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST => true,
+    CURLOPT_POSTFIELDS => http_build_query([
+        'client_id' => $clientId,
+        'client_secret' => $clientSecret,
+        'refresh_token' => $refreshToken,
+        'grant_type' => 'refresh_token'
+    ]),
+    CURLOPT_HTTPHEADER => [
+        'Content-Type: application/x-www-form-urlencoded'
+    ],
+    CURLOPT_CONNECTTIMEOUT => 10,
+    CURLOPT_TIMEOUT => 20
+]);
+
+$tokenResponse = curl_exec($ch);
+$tokenCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$tokenError = curl_error($ch);
+
+curl_close($ch);
 
 if ($tokenResponse === false || $tokenCode !== 200) {
-    $tokenData = json_decode($tokenResponse, true);
-    if (is_array($tokenData) && (isset($tokenData['error']) || isset($tokenData['error_description']))) {
-        $errCode = $tokenData['error'] ?? 'unknown';
-        $errDesc = $tokenData['error_description'] ?? '';
-        error_log('Gmail token error: HTTP ' . $tokenCode . '; error=' . $errCode . '; description=' . $errDesc);
-    } else {
-        $safeBody = is_string($tokenResponse) ? substr($tokenResponse, 0, 200) : '';
-        error_log('Gmail token error: HTTP ' . $tokenCode . '; response=' . $safeBody);
-    }
+    $tokenData = is_string($tokenResponse)
+        ? json_decode($tokenResponse, true)
+        : null;
+
+    $errCode = is_array($tokenData)
+        ? ($tokenData['error'] ?? 'unknown')
+        : 'unknown';
+
+    $errDesc = is_array($tokenData)
+        ? ($tokenData['error_description'] ?? '')
+        : '';
+
+    error_log(
+        '[Gmail OAuth] Token request failed. HTTP ' .
+        $tokenCode .
+        '; error=' . $errCode .
+        '; description=' . $errDesc .
+        '; cURL=' . ($tokenError ?: 'none')
+    );
+
     return false;
 }
 
-    $tokenData = json_decode($tokenResponse, true);
-    $accessToken = $tokenData['access_token'] ?? '';
+$tokenData = json_decode($tokenResponse, true);
+$accessToken = $tokenData['access_token'] ?? '';
 
-    if (!$accessToken) {
-        error_log('Gmail API: Access token missing from response.');
-        return false;
-    }
+if (!$accessToken) {
+    error_log('[Gmail OAuth] Access token missing from successful response.');
+    return false;
+}
+
 
     // Build the email message.
     $fromName = 'GradeView Online';
@@ -123,7 +138,6 @@ if ($tokenResponse === false || $tokenCode !== 200) {
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $curlError = curl_error($ch);
-    curl_close($ch);
 
     if ($response === false || $httpCode < 200 || $httpCode >= 300) {
         error_log(
@@ -480,7 +494,6 @@ function sendViaResend($apiKey, $to, $subject, $body) {
     $response = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $curlErr = curl_error($ch);
-    curl_close($ch);
 
     if ($response === false || $code < 200 || $code >= 300) {
         $err = 'Resend error (HTTP ' . $code . '): ' . ($curlErr ?: $response);
