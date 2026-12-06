@@ -140,7 +140,15 @@ set_exception_handler(function($e) {
 });
 // --- End Error Handling Configuration ---
 
-// --- Secure Session Configuration ---
+// --- Output Compression & Caching ---
+if (php_sapi_name() !== 'cli' && !headers_sent()) {
+    if (extension_loaded('zlib') && !ini_get('zlib.output_compression')) {
+        ini_set('zlib.output_compression', '1');
+        ini_set('zlib.output_compression_level', '6');
+    }
+    header('X-Content-Type-Options: nosniff');
+}
+// --- End Output Compression ---
 // Skip session config in CLI mode
 if (php_sapi_name() !== 'cli') {
     ini_set('session.use_only_cookies', 1);
