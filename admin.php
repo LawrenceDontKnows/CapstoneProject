@@ -93,8 +93,13 @@ if (isset($_GET['ajax_performance'])) {
     $grade_point_labels = ['1.00', '1.25', '1.50', '1.75', '2.00', '2.25', '2.50', '2.75', '3.00', '5.00', 'IP'];
     $distribution = array_fill_keys($grade_point_labels, 0);
     $avg_sum = 0;
+    $grade_count = 0;
     foreach ($grades as $g) {
-        $avg_sum += $g['grade'];
+        $gr = (float)($g['grade'] ?? 0);
+        if ($gr > 0) {
+            $avg_sum += $gr;
+            $grade_count++;
+        }
         foreach(['prelim', 'midterm', 'prefinal', 'final'] as $p) {
             if (isset($g[$p]) && $g[$p] > 0) {
                 $period_sums[$p] += $g[$p];
@@ -112,7 +117,7 @@ if (isset($_GET['ajax_performance'])) {
             'tension' => 0.4
         ];
     }
-    $overall_avg = count($grades) > 0 ? $avg_sum / count($grades) : 0;
+    $overall_avg = $grade_count > 0 ? $avg_sum / $grade_count : 0;
     $periodic_avgs = [];
     foreach($period_sums as $p => $sum) {
         if ($period_counts[$p] > 0) {
