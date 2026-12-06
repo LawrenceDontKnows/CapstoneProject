@@ -321,12 +321,14 @@ $slideshowBgColor = '#f1f5f9';
                 <span>Real-time grades</span>
                 <span>Secure &amp; reliable</span>
             </div>
-            <div class="mt-3">
-                <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#aboutUsModal">
-                    <i class="fas fa-info-circle me-1"></i> About Us
-                </button>
-            </div>
         </section>
+
+        <!-- About Us button - top left -->
+        <button type="button" class="btn btn-sm" data-bs-toggle="modal" data-bs-target="#aboutUsModal"
+            style="position: fixed; top: 16px; left: 16px; z-index: 1050; background: rgba(255,255,255,0.15); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 10px; padding: 8px 14px; font-weight: 500; transition: all 0.2s ease;"
+            onmouseover="this.style.background='rgba(255,255,255,0.25)'" onmouseout="this.style.background='rgba(255,255,255,0.15)'">
+            <i class="fas fa-info-circle me-1"></i> About Us
+        </button>
 
         <div class="login-card">
             <h2>Sign in</h2>
