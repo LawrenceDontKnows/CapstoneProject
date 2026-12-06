@@ -2393,7 +2393,7 @@ $subjects = $subjects_with_enrollments;
                                                                     <tr>
                                                                         <td class="ps-3"><?php echo $i++; ?></td>
                                                                         <td class="fw-semibold"><?php echo htmlspecialchars($student['first_name'] . ' ' . $student['last_name']); ?></td>
-                                                                        <td><span class="badge bg-light text-dark border">@<?php echo htmlspecialchars($student['username']); ?></span> <small class="text-muted">ID: <?php echo htmlspecialchars($student['student_code'] ?? 'N/A'); ?></small></td>
+                                                                        <td><span class="badge bg-light text-dark border">@<?php echo htmlspecialchars($student['username']); ?></span> <small class="text-muted">ID: <?php echo htmlspecialchars(!empty($student['student_code']) ? $student['student_code'] : 'N/A'); ?></small></td>
                                                                         <td><small><?php echo htmlspecialchars($student['course'] . ' - ' . $student['year_level']); ?></small></td>
                                                                     </tr>
                                                                 <?php endforeach; ?>
