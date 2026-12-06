@@ -450,23 +450,23 @@ $slideshowBgColor = '#f1f5f9';
     </script>
     <!-- About Us Modal -->
     <div class="modal fade" id="aboutUsModal" tabindex="-1" aria-labelledby="aboutUsModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="aboutUsModalLabel"><i class="fas fa-info-circle me-2"></i>About Us</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-dialog" style="position: fixed; top: 20px; left: 20px; margin: 0; transform: none;">
+            <div class="modal-content" style="background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; color: #e2e8f0;">
+                <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                    <h5 class="modal-title" id="aboutUsModalLabel" style="color: #fff;"><i class="fas fa-info-circle me-2"></i>About Us</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body">
-                    <p><strong>GradeView Online</strong> is a web-based academic grade management system designed to streamline the way schools and institutions handle student grades, subjects, and academic performance. It provides role-based access for administrators, teachers, and students, enabling real-time grade viewing, secure data management, and efficient academic tracking — all in one unified portal.</p>
-                    <p class="mb-1"><strong>Developed by:</strong> Syntax Error</p>
+                <div class="modal-body" style="color: #cbd5e1;">
+                    <p><strong style="color: #fff;">GradeView Online</strong> is a web-based academic grade management system designed to streamline the way schools and institutions handle student grades, subjects, and academic performance. It provides role-based access for administrators, teachers, and students, enabling real-time grade viewing, secure data management, and efficient academic tracking — all in one unified portal.</p>
+                    <p class="mb-1"><strong style="color: #fff;">Developed by:</strong> Syntax Error</p>
                     <ul class="list-unstyled mb-0">
-                        <li><i class="fas fa-user me-1"></i> Lawrence Villacorte</li>
-                        <li><i class="fas fa-user me-1"></i> Renz Cydric Garcia</li>
-                        <li><i class="fas fa-user me-1"></i> Anthoniete Tumanda</li>
+                        <li style="color: #cbd5e1;"><i class="fas fa-user me-1" style="color: #60a5fa;"></i> Lawrence Villacorte</li>
+                        <li style="color: #cbd5e1;"><i class="fas fa-user me-1" style="color: #60a5fa;"></i> Renz Cydric Garcia</li>
+                        <li style="color: #cbd5e1;"><i class="fas fa-user me-1" style="color: #60a5fa;"></i> Anthoniete Tumanda</li>
                     </ul>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                    <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
