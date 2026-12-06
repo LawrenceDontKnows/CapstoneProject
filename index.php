@@ -321,21 +321,11 @@ $slideshowBgColor = '#f1f5f9';
                 <span>Real-time grades</span>
                 <span>Secure &amp; reliable</span>
             </div>
-        </section>
-
-        <section class="about-us mt-4 text-start" style="max-width: 560px;">
-            <h2 class="h4 mb-2" style="color: #fff;">About Us</h2>
-            <p class="mb-2" style="color: rgba(255,255,255,0.85); font-size: 0.95rem;">
-                GradeView Online is a web-based academic grade management system designed to streamline the way schools and institutions handle student grades, subjects, and academic performance. It provides role-based access for administrators, teachers, and students, enabling real-time grade viewing, secure data management, and efficient academic tracking — all in one unified portal.
-            </p>
-            <p class="mb-1" style="color: rgba(255,255,255,0.85); font-size: 0.95rem;">
-                <strong>Developed by:</strong> Syntax Error
-            </p>
-            <ul class="list-unstyled mb-0" style="color: rgba(255,255,255,0.85); font-size: 0.95rem;">
-                <li><i class="fas fa-user me-1"></i> Lawrence Villacorte</li>
-                <li><i class="fas fa-user me-1"></i> Renz Cydric Garcia</li>
-                <li><i class="fas fa-user me-1"></i> Anthoniete Tumanda</li>
-            </ul>
+            <div class="mt-3">
+                <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#aboutUsModal">
+                    <i class="fas fa-info-circle me-1"></i> About Us
+                </button>
+            </div>
         </section>
 
         <div class="login-card">
@@ -458,5 +448,28 @@ $slideshowBgColor = '#f1f5f9';
             });
         });
     </script>
+    <!-- About Us Modal -->
+    <div class="modal fade" id="aboutUsModal" tabindex="-1" aria-labelledby="aboutUsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="aboutUsModalLabel"><i class="fas fa-info-circle me-2"></i>About Us</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p><strong>GradeView Online</strong> is a web-based academic grade management system designed to streamline the way schools and institutions handle student grades, subjects, and academic performance. It provides role-based access for administrators, teachers, and students, enabling real-time grade viewing, secure data management, and efficient academic tracking — all in one unified portal.</p>
+                    <p class="mb-1"><strong>Developed by:</strong> Syntax Error</p>
+                    <ul class="list-unstyled mb-0">
+                        <li><i class="fas fa-user me-1"></i> Lawrence Villacorte</li>
+                        <li><i class="fas fa-user me-1"></i> Renz Cydric Garcia</li>
+                        <li><i class="fas fa-user me-1"></i> Anthoniete Tumanda</li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
