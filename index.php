@@ -323,6 +323,21 @@ $slideshowBgColor = '#f1f5f9';
             </div>
         </section>
 
+        <section class="about-us mt-4 text-start" style="max-width: 560px;">
+            <h2 class="h4 mb-2" style="color: #fff;">About Us</h2>
+            <p class="mb-2" style="color: rgba(255,255,255,0.85); font-size: 0.95rem;">
+                GradeView Online is a web-based academic grade management system designed to streamline the way schools and institutions handle student grades, subjects, and academic performance. It provides role-based access for administrators, teachers, and students, enabling real-time grade viewing, secure data management, and efficient academic tracking — all in one unified portal.
+            </p>
+            <p class="mb-1" style="color: rgba(255,255,255,0.85); font-size: 0.95rem;">
+                <strong>Developed by:</strong> Syntax Error
+            </p>
+            <ul class="list-unstyled mb-0" style="color: rgba(255,255,255,0.85); font-size: 0.95rem;">
+                <li><i class="fas fa-user me-1"></i> Lawrence Villacorte</li>
+                <li><i class="fas fa-user me-1"></i> Renz Cydric Garcia</li>
+                <li><i class="fas fa-user me-1"></i> Anthoniete Tumanda</li>
+            </ul>
+        </section>
+
         <div class="login-card">
             <h2>Sign in</h2>
             <p class="subtitle">Good to see you again.</p>
